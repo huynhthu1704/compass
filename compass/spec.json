@@ -2359,7 +2359,7 @@
       "title": "compass/*.mjs identical to src/framework/",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given the checking scripts in compass/ and src/framework/\nWhen npm test runs\nThen each pair is byte-identical, and a difference fails the test naming the file\nAnd the repo's AGENTS.md and the AGENTS.md the portal installs give the same step 5, which allows \"Closes: none — <who asked, where>\" only for a follow-up the Product Owner asked for with no issue; both PR templates carry the same hint and REVIEW.md pass 4 accepts it (ADR-028)"
+      "gherkin": "Given the checking scripts in compass/ and src/framework/\nWhen npm test runs\nThen each pair is byte-identical, and a difference fails the test naming the file\nAnd the repo's AGENTS.md and the AGENTS.md the portal installs have the same step 5, word for word, which allows \"Closes: none — <who asked, where>\" only for a follow-up the Product Owner asked for that adds no requirement and fixes no bug; both PR templates carry the same hint and REVIEW.md pass 4 accepts it only within that limit (ADR-028)"
     },
     {
       "id": "TC-101",
@@ -4096,12 +4096,12 @@
     {
       "id": "ADR-028",
       "date": "2026-11-29",
-      "title": "A follow-up the Product Owner asks for with no issue writes \"Closes: none — <who asked, where>\"",
+      "title": "Only a requested follow-up with no new requirement or bug fix writes \"Closes: none — <who asked, where>\"",
       "status": "Accepted",
       "reqIds": [],
       "context": "Every pull request must write \"Closes #<issue>\" (AGENTS.md step 5, REVIEW.md pass 4). Follow-ups the Product Owner asks for in chat or in a review have no issue: #76 and #147 merged without one, and each independent reviewer had to decide again whether that was allowed.",
-      "decision": "The Product Owner asked in chat on 2026-11-29: \"add the Closes #N rule to AGENTS.md\". A pull request for a follow-up the Product Owner asked for in chat or in a review, with no issue, writes \"Closes: none — <who asked, where>\" instead of \"Closes #<issue>\". The repo's AGENTS.md, the AGENTS.md and PR template the portal installs, and REVIEW.md say the same.",
-      "consequences": "Reviewers accept such a line without raising it. A new requirement or a bug still gets its issue (ADR-021). Projects that install the Compass Framework get the same rule."
+      "decision": "The Product Owner asked in chat on 2026-11-29: \"add the Closes #N rule to AGENTS.md\". Only a follow-up the Product Owner asked for in chat or a review that adds no requirement and fixes no bug (a refactor, a review nit, a docs or process change) may write \"Closes: none — <who asked, where>\" instead of \"Closes #<issue>\". The repo's AGENTS.md, the AGENTS.md and PR template the portal installs, and REVIEW.md say the same, limit included.",
+      "consequences": "Reviewers accept such a line within the limit; a new requirement or a bug without its issue is an important finding. Projects that install the Compass Framework get the same rule."
     }
   ]
 }

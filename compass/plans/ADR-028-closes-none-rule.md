@@ -22,8 +22,8 @@ reviewer had to decide again whether that was allowed.
 3. Run `npm test`, `npm run build`, `node compass/check-spec.mjs`, `node compass/check-guardrails.mjs origin/main`.
 
 ## Risks
-- The exception could be used to skip issues for real work. It names who asked and where, and only for follow-ups the
-  Product Owner asked for; a new requirement or bug still gets its issue.
+- The exception could be used to skip issues for real work. Every copy states the limit (no new requirement, no bug
+  fix) and REVIEW.md makes a missing issue for those an important finding; the line names who asked and where.
 - The repo's AGENTS.md and the one the portal installs could drift; the TC-004 check in tests/closesRule.test.mjs fails if they differ.
 
 ## Proof
