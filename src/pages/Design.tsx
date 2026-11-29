@@ -7,13 +7,10 @@ import { projectKey, useSession } from '../firebase';
 import { featureOf } from '../spec';
 import { now, store, useStore } from '../store';
 import { gateState, recordApproval, useUnconfirmed } from '../approvals';
-import { GATE_ROLES } from '../team';
-import { pickedRoles, type Design, type DesignScreen, type Project, type Role } from '../types';
+import { designRole } from '../team';
+import { pickedRoles, type Design, type DesignScreen, type Project } from '../types';
 import { Badge, Button, DESIGN_STATUS_TONE, Field, PageHead, toast } from '../ui';
 
-
-/** REQ-121 AC4: a design approval without sign-in names the picked role that owns the gate (UX, else PO). */
-const designRole = (roles: Role[]) => GATE_ROLES.design.find((r) => roles.includes(r as Role)) || roles[0] || 'PO';
 
 export function DesignPage({ p, fid }: { p: Project; fid: string }) {
   const { settings } = useStore();

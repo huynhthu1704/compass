@@ -3729,7 +3729,7 @@
       "title": "Several roles can be picked on the role screen and in the sidebar, and count everywhere",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO, with sign-in off or in the demo\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
+      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO, with sign-in off or in the demo\nAnd a design approval without sign-in names UX for BA+UX, PO for PO+QA, UX for PO+UX, the first role (BA) for BA+QA and PO with no role\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
     },
     {
       "id": "TC-529",
