@@ -5,6 +5,7 @@ Test cases: TC-
 Intent: compass/intent/
 Design: compass/design/F-
 Closes #
+<!-- No issue? Only for a follow-up the Product Owner asked for in chat or a review: Closes: none — <who asked, where> (ADR-028) -->
 
 ## Plan
 <!-- Required when the PR changes code: link compass/plans/<REQ-ids>-<name>.md (preferred), or fill in the lines below. -->
