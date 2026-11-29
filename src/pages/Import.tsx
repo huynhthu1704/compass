@@ -41,22 +41,31 @@ export function ImportPage() {
 
   useEffect(() => {
     if (!settings.githubToken) return;
-    github.listRepos(settings.githubToken).then(setRepos).catch((e) => { toast(e.message); setRepos([]); });
-  }, [settings.githubToken]);
+    // REQ-044 AC4: signed in, list every repository of the account for new projects (an organization or the creator's own).
+    const list = signedIn && account
+      ? github.listAccountRepos(settings.githubToken, account, account.toLowerCase() !== (settings.githubUser || '').toLowerCase())
+      : github.listRepos(settings.githubToken);
+    list.then(setRepos).catch((e) => { toast(e.message); setRepos([]); });
+  }, [settings.githubToken, signedIn, account, settings.githubUser]);
 
   const imp = async (r: R) => {
     setBusy(r.name);
     try {
       const ref = toRef(r);
-      const existing = projects.find((p) => p.repo?.owner === ref.owner && p.repo?.name === ref.name);
-      if (existing) { go(`/p/${existing.id}`); return; }
       if (signedIn) { const refused = newProjectOwnerProblem(account, ref.owner); if (refused) throw new Error(refused); }
-      const p = await importRepo(settings.githubToken!, r);
+      const existing = projects.find((p) => p.repo?.owner === ref.owner && p.repo?.name === ref.name);
+      const p = existing || await importRepo(settings.githubToken!, r);
       if (signedIn) {
+        // The first team is saved when there is none yet (also when an earlier import failed to save it).
         const key = projectKey(ref);
-        if (!(await loadTeam(key))) await changeTeam(key, { name: p.name, repo: { owner: ref.owner, name: ref.name } }, { kind: 'add', email: getSession().email || '', roles: ['Admin'] }, () => baselineFrom(p.spec));
-        store.update(p.id, (x) => ({ ...x, setupPending: { starter: false } }));
-        toast(`Imported. Add ${ref.owner}/${ref.name} to the work token on GitHub, then click Continue setup on the Overview.`);
+        if (!(await loadTeam(key))) {
+          const t = await changeTeam(key, { name: p.name, repo: { owner: ref.owner, name: ref.name } }, { kind: 'add', email: getSession().email || '', roles: ['Admin'] }, () => baselineFrom(p.spec));
+          if (!t.ok) throw new Error(`Imported, but the team was not saved: ${t.error}`);
+        }
+        if (!existing) {
+          store.update(p.id, (x) => ({ ...x, setupPending: { starter: false } }));
+          toast(`Imported. Add ${ref.owner}/${ref.name} to the work token on GitHub, then click Continue setup on the Overview.`);
+        }
       }
       go(`/p/${p.id}`);
     } catch (e) { toast((e as Error).message); } finally { setBusy(null); }

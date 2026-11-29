@@ -175,7 +175,13 @@ function ContinueSetup({ p }: { p: Project }) {
     if (!work) throw new Error('No GitHub work token yet — set it on Connections.');
     try { await github.getRepo(work, p.repo!.owner, p.repo!.name); }
     catch (e) { if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Error(`The work token cannot reach ${repo} yet. Add it to the work token on GitHub (Repository access), then try again.`); throw e; }
-    if (!store.get().projects.find((x) => x.id === p.id)?.frameworkInstalled) await installFramework(p.id, { starter: !!p.setupPending?.starter, direct: true });
+    // New repositories get the framework and starter site committed directly (nothing to review yet); an imported one
+    // gets them through a pull request, as before. A write the work token may not do gets the same clear message.
+    const starter = !!p.setupPending?.starter;
+    if (!store.get().projects.find((x) => x.id === p.id)?.frameworkInstalled) {
+      try { await installFramework(p.id, { starter, direct: starter }); }
+      catch (e) { if (e instanceof GitHubError && (e.status === 403 || e.status === 404)) throw new Error(`The work token cannot write to ${repo} yet. Add it to the work token on GitHub (Repository access, Contents: Read and write), then try again.`); throw e; }
+    }
     let pages = '';
     const creator = store.raw().settings.githubToken;
     if (!p.repo!.pagesUrl && creator) {
@@ -183,12 +189,15 @@ function ContinueSetup({ p }: { p: Project }) {
       catch (e) { pages = ` Pages not switched on (${(e as Error).message}) — switch it on from Release, or in the repository's Settings → Pages.`; }
     }
     store.update(p.id, (x) => ({ ...x, setupPending: undefined }));
-    return `Setup finished.${pages}`;
+    // The first agent run starts only now (REQ-044 AC3): the Ideation agent shapes a new project's first idea.
+    const first = p.spec.features[0];
+    if (starter && first?.idea.intent) startRun(p.id, 'ideation', first.idea.intent, { featureId: first.id });
+    return `Setup finished.${pages}${starter && first ? ' The Ideation agent is shaping the idea.' : ''}`;
   });
   return (
     <section className="card pad-xl stack gap-sm" aria-labelledby="continue-setup" style={{ background: 'var(--color-bg-brand-subtle)' }}>
       <h2 id="continue-setup" className="h3">Continue setup</h2>
-      <p className="body-sm t-secondary">Add <span className="mono">{repo}</span> to the shared work token on GitHub (the token's Repository access), then click Continue setup. Compass installs the framework{p.setupPending?.starter ? ' and the starter site' : ''} with the work token and switches GitHub Pages on with your creator token.</p>
+      <p className="body-sm t-secondary">Add <span className="mono">{repo}</span> to the shared work token on GitHub (the token's Repository access), then click Continue setup. Compass installs the framework{p.setupPending?.starter ? ' and the starter site' : ' through a pull request'} with the work token{p.setupPending?.starter ? ', starts the Ideation agent' : ''} and switches GitHub Pages on with your creator token.</p>
       <div><Button variant="accent" disabled={busy} onClick={go_}>{busy ? 'Setting up…' : 'Continue setup'}</Button></div>
     </section>
   );

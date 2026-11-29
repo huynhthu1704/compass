@@ -52,6 +52,13 @@ checks → browser run with the emulators and a stubbed GitHub → review → th
 - **Projects already on a device stay visible** to whoever can see them (team rules unchanged); only adding new ones is
   limited.
 - **Members' own device tokens are no longer used anywhere for team work.** Import and New project were the last places.
+- **Review of #163:**
+  - A public repository can be read by any token, so Continue setup also turns a refused framework write into the
+    "Add <repo> to the work token" message.
+  - Import lists the account's own or its organization's repositories (up to 500).
+  - An imported repository gets the framework through a pull request; a new one gets a direct commit, since there is
+    nothing to review yet.
+  - The Ideation agent starts only after Continue setup.
 
 ## Proof
 - `npm test`, `npx tsc --noEmit -p .`, `npm run build`, `oxlint`, `node compass/check-spec.mjs`,

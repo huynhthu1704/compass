@@ -46,7 +46,7 @@ export function ProjectsPage() {
   return (
     <div className="stack gap-xl">
       <PageHead
-        over={shared_ ? (ws?.workToken ? 'GitHub · shared work token' : 'No GitHub work token yet — ask a super admin') : settings.githubUser ? `GitHub · @${settings.githubUser}` : 'Demo mode — connect GitHub to manage real repos'}
+        over={shared_ ? (ws?.workToken ? 'GitHub · shared work token' : session.superAdmin ? 'No GitHub work token yet — set it on Connections' : 'No GitHub work token yet — ask a super admin') : settings.githubUser ? `GitHub · @${settings.githubUser}` : 'Demo mode — connect GitHub to manage real repos'}
         title="Projects"
         sub="Every project is a GitHub repository with the Compass Framework: idea → requirements → test cases → code (agent PRs) → release."
         right={<>

@@ -38,7 +38,8 @@ export function NewProjectPage() {
       p = { ...p, repo: toRef(r), setupPending: { starter: true } };
       store.addProject(p);
       add('Saving the team (you as Admin) and the approval baseline…');
-      await changeTeam(projectKey(p.repo!), { name: p.name, repo: { owner: p.repo!.owner, name: p.repo!.name } }, { kind: 'add', email: s.email || '', roles: ['Admin'] }, () => baselineFrom(p.spec));
+      const team = await changeTeam(projectKey(p.repo!), { name: p.name, repo: { owner: p.repo!.owner, name: p.repo!.name } }, { kind: 'add', email: s.email || '', roles: ['Admin'] }, () => baselineFrom(p.spec));
+      if (!team.ok) throw new Error(`Repository created, but the team was not saved: ${team.error}. Open the project's Team page to add yourself.`);
       toast(`Repository created. Add ${p.repo!.owner}/${p.repo!.name} to the work token on GitHub, then click Continue setup on the project's Overview.`);
     } else if (onGitHub && settings.githubToken) {
       add(`Creating repository ${settings.githubUser}/${repoName}…`);
@@ -51,8 +52,8 @@ export function NewProjectPage() {
       try { const pg = await github.enablePages(settings.githubToken, p.repo!); store.update(p.id, (x) => ({ ...x, repo: x.repo && { ...x.repo, pagesUrl: pg.html_url } })); }
       catch (e) { add(`Pages not enabled automatically (${(e as Error).message}) — enable it in repo Settings → Pages → Source: GitHub Actions.`); }
     } else store.addProject(p);
-    add('Ideation agent is shaping the idea…');
-    startRun(p.id, 'ideation', idea.trim(), { featureId: 'F-001' });
+    // REQ-044 AC3: with a pending setup, the first agent run waits for Continue setup (it starts the Ideation agent).
+    if (!p.setupPending) { add('Ideation agent is shaping the idea…'); startRun(p.id, 'ideation', idea.trim(), { featureId: 'F-001' }); }
     go(p.setupPending ? `/p/${p.id}` : `/p/${p.id}/f/F-001/idea`); // pending setup: open Overview, where Continue setup is
   });
 
