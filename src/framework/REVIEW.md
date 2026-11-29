@@ -17,7 +17,7 @@ The author agent never reviews or approves its own work.
 3. **Security and privacy** — secrets in the diff, unsafe HTML, user data exposed to other users, new third-party calls.
 4. **Compass contract** — `compass/guardrails.json` (protected paths, max files, forbidden paths), a filled-in `## Plan`,
    `Closes #N` in the PR body (or `Closes: none — <who asked, where>` only for a follow-up the Product Owner asked
-   for in chat or a review that adds no requirement and fixes no bug, ADR-028; a new requirement or a bug without its
+   for (in chat or in a review) that adds no requirement and fixes no bug, ADR-028; a new requirement or a bug without its
    issue is important), decisions recorded as ADRs.
 5. **Maintainability** — only issues that will cause real trouble later (duplicated logic, dead code, oversized files).
 
