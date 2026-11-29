@@ -54,10 +54,10 @@ export function Sidebar({ parts, p, sync, logo }: Props) {
   const name = signedIn ? accountName(session.email!) : account.name;
   const roles = pickedRoles(settings);
   const chips = accountChips({ signedIn, demo: session.demo, superAdmin: session.superAdmin, roles: myRoles, demoRole: roles.join(', ') || undefined }); // REQ-121: "Demo · PO, BA"
-  // REQ-110 AC2 as amended by ADR-020: with sign-in on, Connections is only in super admins' menu (REQ-041 AC2).
+  // REQ-110 AC2 as amended by ADR-020 and ADR-027: with sign-in on, Connections is only in super admins' menu (REQ-041 AC2), and never in the demo.
   const ws = useWorkspace();
-  // Signed in (outside the demo), Connections is the shared page: its hint is the work token, not this device's token.
-  const connHint = signedIn && !session.demo ? (ws?.workToken ? 'Work token ✓' : 'No work token') : settings.githubUser ? 'GitHub ✓' : 'Not connected';
+  // Signed in, Connections is the shared page: its hint is the work token, not this device's token (the demo has no Connections).
+  const connHint = signedIn ? (ws?.workToken ? 'Work token ✓' : 'No work token') : settings.githubUser ? 'GitHub ✓' : 'Not connected';
   const items = accountMenu({ signedIn, demo: session.demo }).filter((it) => it !== 'connections' || canOpenConnections({ signedIn, demo: !!session.demo, superAdmin: session.superAdmin }));
   // REQ-110 AC3: choosing an item closes the menu and returns focus to the card, then acts.
   const choose = (act: () => void) => () => { setOpen(false); cardRef.current?.focus(); act(); };
@@ -193,7 +193,7 @@ function RolesPicker({ label, roles }: { label: string; roles: Role[] }) {
           const on = roles.includes(r);
           return (
             <label key={r} className="row gap-sm body-sm" style={{ alignItems: 'center', cursor: on && roles.length === 1 ? 'default' : 'pointer' }} title={on && roles.length === 1 ? 'Keep at least one role' : undefined}>
-              <input type="checkbox" style={{ accentColor: 'var(--color-bg-brand)' }} checked={on} disabled={on && roles.length === 1} onChange={() => store.setSettings({ roles: toggleRole(roles, r, true), role: undefined })} />
+              <input type="checkbox" checked={on} disabled={on && roles.length === 1} onChange={() => store.setSettings({ roles: toggleRole(roles, r, true), role: undefined })} />
               <span className="mono t-brand" style={{ minWidth: 32 }}>{r}</span><span>{ROLE_NAMES[r]}</span>
             </label>
           );
