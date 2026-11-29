@@ -46,9 +46,20 @@ export const toRef = (r: ApiRepo): RepoRef => ({ owner: r.owner.login, name: r.n
 export const github = {
   me: (t: string) => gh<{ login: string; name: string; avatar_url: string }>(t, '/user'),
   listRepos: (t: string) => gh<ApiRepo[]>(t, '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator'),
+  /** Every repository of one account (REQ-044 AC4): an organization's, or the token owner's own; up to 500. */
+  async listAccountRepos(t: string, account: string, isOrg: boolean) {
+    const all: ApiRepo[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const batch = await gh<ApiRepo[]>(t, isOrg ? `/orgs/${encodeURIComponent(account)}/repos?per_page=100&sort=updated&page=${page}` : `/user/repos?per_page=100&sort=updated&affiliation=owner&page=${page}`);
+      all.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return all;
+  },
   getRepo: (t: string, owner: string, name: string) => gh<ApiRepo>(t, `/repos/${owner}/${name}`),
-  createRepo: (t: string, name: string, description: string, priv: boolean) =>
-    gh<ApiRepo>(t, '/user/repos', { method: 'POST', body: JSON.stringify({ name, description, private: priv, auto_init: true }) }),
+  /** Creates a repository for the token's own account, or in the organization `org` when given (REQ-044). */
+  createRepo: (t: string, name: string, description: string, priv: boolean, org?: string) =>
+    gh<ApiRepo>(t, org ? `/orgs/${encodeURIComponent(org)}/repos` : '/user/repos', { method: 'POST', body: JSON.stringify({ name, description, private: priv, auto_init: true }) }),
 
   async tree(t: string, r: RepoRef, ref = r.defaultBranch) {
     const res = await gh<{ tree: { path: string; type: string; size?: number; sha: string }[]; truncated: boolean }>(t, `${rp(r)}/git/trees/${encodeURIComponent(ref)}?recursive=1`);

@@ -2,7 +2,7 @@
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canOpenConnections, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -328,4 +328,18 @@ test('TC-088 (part, REQ-046 AC3): the Users screen lists everyone with projects 
   assert.deepEqual(rows.map((r) => [r.email, r.projects.join(','), r.badge]), [
     ['owner@example.com', 'Travel', 'Owner'], ['sa2@example.com', '', 'Super admin'], ['dev@example.com', 'Bee,Travel', null],
   ]);
+});
+
+test('TC-083 (part, REQ-044 AC1): with sign-in configured, only super admins import or create projects', () => {
+  assert.equal(canAddProjects({ firebase: true, demo: false, superAdmin: true }), true);
+  assert.equal(canAddProjects({ firebase: true, demo: false, superAdmin: false }), false, 'a member');
+  assert.equal(canAddProjects({ firebase: false, demo: false, superAdmin: false }), true, 'sign-in off: as today');
+  assert.equal(canAddProjects({ firebase: true, demo: true, superAdmin: false }), true, 'demo: as today (the demo itself blocks real repos)');
+});
+
+test('TC-085 (part, REQ-044 AC3, AC4): new and imported repositories only in the account for new projects', () => {
+  assert.equal(newProjectOwnerProblem('acme', 'Acme'), null, 'same account, any letter case');
+  assert.match(newProjectOwnerProblem('acme', 'someone-else'), /Only repositories of acme/);
+  assert.match(newProjectOwnerProblem('', 'acme'), /Set the GitHub account for new projects on Connections/);
+  assert.match(newProjectOwnerProblem(undefined, 'acme'), /Connections/);
 });
