@@ -3,6 +3,8 @@ import { go } from '../App';
 import { github, toRef } from '../github';
 import { rag, loadRepoDocs } from '../rag';
 import { newProject, store, useStore } from '../store';
+import { changeTeam, firebaseEnabled, getSession, getWorkspace, loadTeam, projectKey, useSession } from '../firebase';
+import { baselineFrom, canAddProjects, newProjectOwnerProblem } from '../team';
 import { ago, Badge, Button, PageHead, toast } from '../ui';
 
 type R = Awaited<ReturnType<typeof github.listRepos>>[number];
@@ -28,6 +30,11 @@ export async function importRepo(t: string, r: R, name = r.name) {
 
 export function ImportPage() {
   const { settings, projects } = useStore();
+  const session = useSession();
+  // REQ-044 AC4: with sign-in on, only super admins import, only from the GitHub account for new projects, with the
+  // creator token; the first team is saved and the setup waits for the shared work token (Continue setup).
+  const signedIn = firebaseEnabled && !session.demo;
+  const account = signedIn ? (getWorkspace()?.newProjectsAccount || '').trim() : '';
   const [repos, setRepos] = useState<R[] | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,12 +50,23 @@ export function ImportPage() {
       const ref = toRef(r);
       const existing = projects.find((p) => p.repo?.owner === ref.owner && p.repo?.name === ref.name);
       if (existing) { go(`/p/${existing.id}`); return; }
+      if (signedIn) { const refused = newProjectOwnerProblem(account, ref.owner); if (refused) throw new Error(refused); }
       const p = await importRepo(settings.githubToken!, r);
+      if (signedIn) {
+        const key = projectKey(ref);
+        if (!(await loadTeam(key))) await changeTeam(key, { name: p.name, repo: { owner: ref.owner, name: ref.name } }, { kind: 'add', email: getSession().email || '', roles: ['Admin'] }, () => baselineFrom(p.spec));
+        store.update(p.id, (x) => ({ ...x, setupPending: { starter: false } }));
+        toast(`Imported. Add ${ref.owner}/${ref.name} to the work token on GitHub, then click Continue setup on the Overview.`);
+      }
       go(`/p/${p.id}`);
     } catch (e) { toast((e as Error).message); } finally { setBusy(null); }
   };
 
-  const list = (repos || []).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
+  const list = (repos || []).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) && (!signedIn || !newProjectOwnerProblem(account, r.owner.login)));
+  if (!canAddProjects({ firebase: firebaseEnabled, demo: !!session.demo, superAdmin: session.superAdmin })) {
+    return <div className="empty">Only super admins add projects. Ask a super admin to add one.</div>;
+  }
+  if (signedIn && !account) return <div className="empty">Set the GitHub account for new projects on Connections first. <Button size="sm" onClick={() => go('/connect')}>Connections</Button></div>;
   return (
     <div className="stack gap-xl">
       <PageHead over="Import" title="Import a GitHub repository" sub="Compass reads compass/spec.json if the repo already uses the framework; otherwise it indexes the code and offers to install the framework via a pull request." />

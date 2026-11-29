@@ -11,6 +11,8 @@ import { featureStage, stageStatus, type FeatureStage } from '../progress';
 import { emptyIdea, featureName, featureReqs, featureRuns, featureTests, nextFeatureId } from '../spec';
 import { now, store, useStore } from '../store';
 import { STAGES, type Project } from '../types';
+import { useSession } from '../firebase';
+import { github, GitHubError } from '../github';
 import { ago, Badge, Button, Field, Markdown, PageHead, STAGE_INFO, useAction } from '../ui';
 
 const COLUMNS: FeatureStage[] = [...STAGES, 'done'];
@@ -122,6 +124,8 @@ export function OverviewPage({ p }: { p: Project }) {
         )}
       </section>
 
+      {p.setupPending && p.repo && <ContinueSetup p={p} />}
+
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="card pad-xl stack gap-md">
           <div className="row between"><h2 className="h3">Repository & framework</h2>{p.frameworkInstalled ? <Badge tone="success">framework installed</Badge> : <Badge tone="warning">not installed</Badge>}</div>
@@ -153,5 +157,39 @@ export function OverviewPage({ p }: { p: Project }) {
         </section>
       </div>
     </div>
+  );
+}
+
+/** F-015 REQ-044 AC3/AC4: a project a super admin created or imported while signed in. Its setup waits until the shared
+ *  work token reaches the repository; the framework is installed with the work token, GitHub Pages switched on with the
+ *  super admin's creator token (it needs Administration). */
+function ContinueSetup({ p }: { p: Project }) {
+  const session = useSession();
+  const { busy, run } = useAction();
+  const repo = `${p.repo!.owner}/${p.repo!.name}`;
+  if (!session.superAdmin) {
+    return <div className="card body-sm t-secondary" role="status" style={{ padding: '12px 16px' }}>Waiting for a super admin to finish the setup of {repo}.</div>;
+  }
+  const go_ = () => run(async () => {
+    const work = tokenFor(p);
+    if (!work) throw new Error('No GitHub work token yet — set it on Connections.');
+    try { await github.getRepo(work, p.repo!.owner, p.repo!.name); }
+    catch (e) { if (e instanceof GitHubError && (e.status === 404 || e.status === 403)) throw new Error(`The work token cannot reach ${repo} yet. Add it to the work token on GitHub (Repository access), then try again.`); throw e; }
+    if (!store.get().projects.find((x) => x.id === p.id)?.frameworkInstalled) await installFramework(p.id, { starter: !!p.setupPending?.starter, direct: true });
+    let pages = '';
+    const creator = store.raw().settings.githubToken;
+    if (!p.repo!.pagesUrl && creator) {
+      try { const pg = await github.enablePages(creator, p.repo!); store.update(p.id, (x) => ({ ...x, repo: x.repo && { ...x.repo, pagesUrl: pg.html_url } })); pages = ' GitHub Pages is on.'; }
+      catch (e) { pages = ` Pages not switched on (${(e as Error).message}) — switch it on from Release, or in the repository's Settings → Pages.`; }
+    }
+    store.update(p.id, (x) => ({ ...x, setupPending: undefined }));
+    return `Setup finished.${pages}`;
+  });
+  return (
+    <section className="card pad-xl stack gap-sm" aria-labelledby="continue-setup" style={{ background: 'var(--color-bg-brand-subtle)' }}>
+      <h2 id="continue-setup" className="h3">Continue setup</h2>
+      <p className="body-sm t-secondary">Add <span className="mono">{repo}</span> to the shared work token on GitHub (the token's Repository access), then click Continue setup. Compass installs the framework{p.setupPending?.starter ? ' and the starter site' : ''} with the work token and switches GitHub Pages on with your creator token.</p>
+      <div><Button variant="accent" disabled={busy} onClick={go_}>{busy ? 'Setting up…' : 'Continue setup'}</Button></div>
+    </section>
   );
 }

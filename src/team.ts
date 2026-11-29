@@ -237,6 +237,18 @@ export function peopleRows(teams: { name: string; members: { email: string }[] }
     .sort((a, b) => rank(a.email) - rank(b.email) || a.email.localeCompare(b.email));
 }
 
+/** Who may import or create projects (REQ-044 AC1): with sign-in configured (outside the demo), only super admins. */
+export function canAddProjects(ctx: { firebase: boolean; demo: boolean; superAdmin: boolean }): boolean {
+  return !usesSharedSettings({ firebase: ctx.firebase, demo: ctx.demo }) || ctx.superAdmin;
+}
+
+/** Why a repository owner is refused for a new or imported project (REQ-044 AC3, AC4), or null when it is the GitHub
+ *  account for new projects set on Connections. Checked before any GitHub call. */
+export function newProjectOwnerProblem(account: string | undefined, owner: string): string | null {
+  if (!account?.trim()) return 'Set the GitHub account for new projects on Connections first.';
+  return owner.toLowerCase() === account.trim().toLowerCase() ? null : `Only repositories of ${account.trim()} can be added (the GitHub account for new projects).`;
+}
+
 /** Whether the shared work token, key and settings apply (REQ-041 AC1, AC7): whenever sign-in is configured, outside
  *  the demo — also while signing in or after signing out, so a device token never reaches a team project meanwhile. */
 export function usesSharedSettings(ctx: { firebase: boolean; demo: boolean }): boolean {

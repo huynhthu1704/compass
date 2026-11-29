@@ -3664,7 +3664,7 @@
       ],
       "title": "Import and New project only for super admins",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given sign-in on, a super admin and a member\nWhen each opens Projects\nThen the super admin sees Import and New project, the member sees \"Ask a super admin to add a project\"; on Release for a project with GitHub Pages off, the super admin sees \"Enable GitHub Pages\" and the member \"Ask a super admin to switch on GitHub Pages\"; with sign-in off or in the demo, as today"
     },
     {
@@ -3684,7 +3684,7 @@
       ],
       "title": "New repositories only in the account for new projects; setup waits for the work token",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the GitHub account for new projects \"acme\", a creator token on the super admin's device, a work token that cannot reach new repositories yet, and a stubbed GitHub\nWhen the super admin creates a repository under \"acme\", imports a repository of \"acme\", tries to create under another owner and import from another owner, then clicks Continue setup before and after the work token can reach the new repository\nThen the create and the \"acme\" import go ahead (the creator token is never sent to Firebase) and stop with \"Add <repo> to the work token on GitHub, then click Continue setup\"; the other owners are refused before any GitHub call; Continue setup does nothing until the work token reaches the repository, then installs the framework and workflow with the work token and switches GitHub Pages on with the creator token"
     },
     {

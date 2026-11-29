@@ -82,7 +82,7 @@ export function TeamPage({ p }: { p: Project }) {
       {removed && (
         <div className="card stack gap-xs" style={{ padding: '12px 16px', background: 'var(--color-bg-brand-subtle)' }} role="status">
           <strong className="body-sm">You removed {removed}</strong>
-          <span className="body-sm t-secondary">They may have copied the shared work token and Anthropic key. Ask a super admin to replace both (REQ-031, REQ-043).</span>
+          <span className="body-sm t-secondary">They may have copied the shared work token and Anthropic key. Ask a super admin to replace both.</span>
         </div>
       )}
       {!loading && !exists && (
