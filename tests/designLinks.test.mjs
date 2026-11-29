@@ -163,7 +163,7 @@ test('TC-527 (REQ-121 AC1, AC3, AC5): roles toggle in role order, the last one c
   assert.deepEqual(pickedRoles({}), []);
 });
 
-test('TC-527 (REQ-121 AC4): the PO among several picked roles is the design-files admin; the approval names the gate role', () => {
+test('TC-527 (REQ-121 AC4): the PO among several picked roles is the design-files admin; the approval names the gate role', async () => {
   const v = (roles, extra = {}) => ({ roles, signIn: 'off', superAdmin: false, projectRoles: [], ...extra });
   assert.equal(isDesignAdmin(v(['BA', 'PO', 'QA'])), true, 'sign-in off: PO among the picked roles');
   assert.equal(isDesignAdmin(v(['BA', 'QA', 'UX'])), false, 'no PO among them');
@@ -171,8 +171,13 @@ test('TC-527 (REQ-121 AC4): the PO among several picked roles is the design-file
   assert.equal(isDesignAdmin(v(['PO'], { signIn: 'signed-in' })), false, 'sign-in on, outside the demo: the team decides');
   const design = read('src/pages/Design.tsx');
   assert.match(design, /isDesignAdmin\(\{ roles: pickedRoles\(settings\),/);
-  assert.match(design, /const designRole = \(roles: Role\[\]\) => GATE_ROLES\.design\.find\(\(r\) => roles\.includes\(r as Role\)\) \|\| roles\[0\] \|\| 'PO';/);
-  assert.match(design, /designRole\(pickedRoles\(settings\)\)/);
+  const { designRole } = await import('../src/team.ts');
+  assert.equal(designRole(['BA', 'UX']), 'UX', 'the picked role that owns the design gate');
+  assert.equal(designRole(['PO', 'QA']), 'PO');
+  assert.equal(designRole(['PO', 'UX']), 'UX', 'UX is named before PO, as in the gate table');
+  assert.equal(designRole(['BA', 'QA']), 'BA', 'no picked role owns the gate: the first picked role');
+  assert.equal(designRole([]), 'PO', 'no picked role at all');
+  assert.match(design, /designRole\(pickedRoles\(settings\)\)/, 'the design approval uses it with the picked roles');
 });
 
 test('TC-527 (REQ-121 AC1–AC3, AC5): the role screen and the sidebar pick several roles; the demo forgets them', () => {

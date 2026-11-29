@@ -92,6 +92,10 @@ export function approvedBy(email: string, roles: TeamRole[], gate: Gate, superAd
   return approvalBy(email, roles, gate, superAdmin)?.text ?? null;
 }
 
+/** REQ-121 AC4: the role a design approval names without sign-in (no team, no record): the picked role that owns the
+ *  design gate (UX, else PO), else the first picked role, else "PO". */
+export const designRole = (roles: Role[]): string => GATE_ROLES.design.find((r) => roles.includes(r as Role)) || roles[0] || 'PO';
+
 /** The role an approval is signed with (the first of the person's roles that owns the gate, else "super admin") and the
  *  approvedBy text; null when the person may not pass the gate. The Firestore record uses `role` (REQ-037 AC3). */
 export function approvalBy(email: string, roles: TeamRole[], gate: Gate, superAdmin = false): { role: string; text: string } | null {
