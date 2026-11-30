@@ -90,7 +90,7 @@ export function Sidebar({ parts, p, sync, logo }: Props) {
             <span className="side-meta">
               <span className="side-name">{name}</span>
               {chips.length
-                ? <span className="account-chips">{chips.map((c) => <span key={c.label} className={`account-chip ${c.tone}`}>{c.label}</span>)}</span>
+                ? <span className="account-chips">{chips.map((c) => <span key={c.label} className={`account-chip tone-${c.tone}`}>{c.label}</span>)}</span>
                 : <span className={`side-state ${toneText(account.tone)}`}><span className="status-dot" aria-hidden />{account.state}</span>}
             </span>
             <Icon name="more" size={18} />
