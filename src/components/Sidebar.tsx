@@ -1,5 +1,6 @@
 // F-013 Sidebar navigation (REQ-070 … REQ-073) — design: compass/design/F-013.md
 // REQ-110: the footer is one account card with an account menu — design: compass/design/2026-11-28-account-menu.md
+// F-022 REQ-111, REQ-112: the version line under the account card opens What's new — design: compass/design/2026-11-28-version-history.md
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { exitDemo, go } from '../App';
 import { featureStage, stageStatus } from '../progress';
@@ -9,6 +10,8 @@ import { accountCard, accountChips, accountMenu, accountName, featureRows, proje
 import { store, useStore } from '../store';
 import { pickedRoles, ROLE_ORDER, STAGES, toggleRole, type Project, type Role, type Stage } from '../types';
 import { STAGE_INFO } from '../ui';
+import { APP_VERSION, hasUnseenRelease, versionLabel } from '../releases';
+import { WhatsNew } from './WhatsNew';
 
 // Stroke icons on a 24×24 grid in currentColor, so they follow the theme tokens.
 const PATHS = {
@@ -50,6 +53,11 @@ export function Sidebar({ parts, p, sync, logo }: Props) {
   const canManageTeam = !!p?.repo && signedIn && (session.superAdmin || !!session.access.find((a) => a.id === projectKey(p.repo!))?.roles.includes('Admin'));
   const theme = themeToggle(settings.theme);
   const [open, setOpen] = useState(false);
+  // REQ-112: What's new and the new-release dot (seen once What's new was opened in this browser)
+  const [news, setNews] = useState(false);
+  const [unseen, setUnseen] = useState(() => hasUnseenRelease(APP_VERSION));
+  const versionRef = useRef<HTMLButtonElement>(null);
+  const closeNews = () => { setNews(false); setUnseen(hasUnseenRelease(APP_VERSION)); versionRef.current?.focus(); };
   const cardRef = useRef<HTMLButtonElement>(null);
   const name = signedIn ? accountName(session.email!) : account.name;
   const roles = pickedRoles(settings);
@@ -111,6 +119,12 @@ export function Sidebar({ parts, p, sync, logo }: Props) {
             </div>
           )}
         </AccountMenu>
+        {/* REQ-111: the release number only, centred under the account card; REQ-112: it opens What's new */}
+        <button ref={versionRef} className="version-line" onClick={() => setNews(true)} aria-haspopup="dialog" aria-label={`Version ${versionLabel(APP_VERSION)}${unseen ? ', new release' : ''} — what's new`}>
+          <span>{versionLabel(APP_VERSION)}</span>
+          {unseen && <span className="version-dot" aria-hidden />}
+        </button>
+        {news && <WhatsNew onClose={closeNews} />}
       </div>
     </>
   );
