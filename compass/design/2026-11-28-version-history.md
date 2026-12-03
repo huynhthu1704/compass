@@ -1,6 +1,6 @@
 # Design: Version line and What's new
 
-Status: Draft
+Status: Approved (by the Product Owner, 2026-12-03, in chat: "design approve" — after "Only display version '1.x.x', no need for build no." and "align it center instead of left")
 Requirements: REQ-111, REQ-112
 Design tool: Figma section "F-022 / REQ-111, REQ-112 · Version and What's new" — https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1134 (components on "🧩 Components": "Sidebar / Version line" https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=306-1208 and "What's new / Entry" https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=307-106)
 
