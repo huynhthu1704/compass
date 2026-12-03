@@ -2474,7 +2474,7 @@
       "title": "compass/*.mjs identical to src/framework/",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given the checking scripts in compass/ and src/framework/\nWhen npm test runs\nThen each pair is byte-identical, and a difference fails the test naming the file"
+      "gherkin": "Given the checking scripts in compass/ and src/framework/\nWhen npm test runs\nThen each pair is byte-identical, and a difference fails the test naming the file\nAnd the repo's AGENTS.md and the AGENTS.md the portal installs have the same step 5, word for word, which allows \"Closes: none — <who asked, where>\" only for a follow-up the Product Owner asked for (in chat or in a review) that adds no requirement and fixes no bug, and says a new requirement or a bug always has its issue; both PR templates carry the same hint and REVIEW.md pass 4 accepts it only within that limit (ADR-028)"
     },
     {
       "id": "TC-101",
@@ -3769,7 +3769,7 @@
       ],
       "title": "Stored project tokens can no longer be read or written",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the Firestore emulator and a stored project token\nWhen a member, an Admin, then a super admin read it, and an Admin writes one\nThen every read and the write are refused; only the super admin's delete is accepted; the Team page has no project token card"
     },
     {
@@ -3778,9 +3778,9 @@
         "REQ-044"
       ],
       "title": "Import and New project only for super admins",
-      "type": "Automated",
-      "status": "Not run",
-      "gherkin": "Given sign-in on, a super admin and a member\nWhen each opens Projects\nThen the super admin sees Import and New project, the member sees \"Ask a super admin to add a project\"; on Release for a project with GitHub Pages off, the super admin sees \"Enable GitHub Pages\" and the member \"Ask a super admin to switch on GitHub Pages\"; with sign-in off or in the demo, as today"
+      "type": "Manual",
+      "status": "Pass",
+      "gherkin": "Given sign-in on, a super admin and a member\nWhen each opens Projects\nThen the super admin sees Import and New project, the member sees \"Ask a super admin to add a project\"; on Release for a project with GitHub Pages off, the super admin sees \"Enable GitHub Pages\" and the member \"Ask a super admin to switch on GitHub Pages\"; with sign-in off or in the demo, as today\n(The pure parts — canAddProjects, newProjectOwnerProblem — also have unit tests in tests/team.test.mjs; the page flow was run in the browser with the emulators and a stubbed GitHub, build 3b.)"
     },
     {
       "id": "TC-084",
@@ -3798,9 +3798,9 @@
         "REQ-044"
       ],
       "title": "New repositories only in the account for new projects; setup waits for the work token",
-      "type": "Automated",
-      "status": "Not run",
-      "gherkin": "Given the GitHub account for new projects \"acme\", a creator token on the super admin's device, a work token that cannot reach new repositories yet, and a stubbed GitHub\nWhen the super admin creates a repository under \"acme\", imports a repository of \"acme\", tries to create under another owner and import from another owner, then clicks Continue setup before and after the work token can reach the new repository\nThen the create and the \"acme\" import go ahead (the creator token is never sent to Firebase) and stop with \"Add <repo> to the work token on GitHub, then click Continue setup\"; the other owners are refused before any GitHub call; Continue setup does nothing until the work token reaches the repository, then installs the framework and workflow with the work token and switches GitHub Pages on with the creator token"
+      "type": "Manual",
+      "status": "Pass",
+      "gherkin": "Given the GitHub account for new projects \"acme\", a creator token on the super admin's device, a work token that cannot reach new repositories yet, and a stubbed GitHub\nWhen the super admin creates a repository under \"acme\", imports a repository of \"acme\", tries to create under another owner and import from another owner, then clicks Continue setup before and after the work token can reach the new repository\nThen the create and the \"acme\" import go ahead (the creator token is never sent to Firebase) and stop with \"Add <repo> to the work token on GitHub, then click Continue setup\"; the other owners are refused before any GitHub call; Continue setup does nothing until the work token reaches the repository, then installs the framework and workflow with the work token and switches GitHub Pages on with the creator token\n(The pure parts — canAddProjects, newProjectOwnerProblem — also have unit tests in tests/team.test.mjs; the page flow was run in the browser with the emulators and a stubbed GitHub, build 3b.)"
     },
     {
       "id": "TC-086",
@@ -3844,7 +3844,7 @@
       "title": "Several roles can be picked on the role screen and in the sidebar, and count everywhere",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO, with sign-in off or in the demo\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
+      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO, with sign-in off or in the demo\nAnd a design approval without sign-in names UX for BA+UX, PO for PO+QA, UX for PO+UX, the first role (BA) for BA+QA and PO with no role\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
     },
     {
       "id": "TC-529",
@@ -4207,6 +4207,16 @@
       "context": "ADR-020 kept \"Connections\" in the account menu in the demo. The demo is sample data kept in the browser: nothing is saved to GitHub or Firebase, and agents in a demo project always run in demo mode, so a token or key entered there does nothing for the demo.",
       "decision": "The Product Owner decided in chat on 2026-11-28 (after a screenshot of the demo account menu): \"the connection should not be displayed for the demo mode\". In the demo the account menu has no \"Connections\" and the Connections address opens Projects, for everyone including super admins. This amends REQ-110 AC2 and the REQ-041 demo AC.",
       "consequences": "The demo account menu has the email, Dark theme, Leave demo and Sign out. Agent cards in a demo project no longer say \"add an Anthropic key in Connections for live runs\". With sign-in off (no demo session), Connections is unchanged: it is where people add their own keys."
+    },
+    {
+      "id": "ADR-028",
+      "date": "2026-11-29",
+      "title": "Only a requested follow-up with no new requirement or bug fix writes \"Closes: none — <who asked, where>\"",
+      "status": "Accepted",
+      "reqIds": [],
+      "context": "Every pull request must write \"Closes #<issue>\" (AGENTS.md step 5, REVIEW.md pass 4). Follow-ups the Product Owner asks for in chat or in a review have no issue: #76 and #147 merged without one, and each independent reviewer had to decide again whether that was allowed.",
+      "decision": "The Product Owner asked in chat on 2026-11-29: \"add the Closes #N rule to AGENTS.md\". Only a follow-up the Product Owner asked for (in chat or in a review) that adds no requirement and fixes no bug (a refactor, a review nit, a docs or process change) may write \"Closes: none — <who asked, where>\" instead of \"Closes #<issue>\". The repo's AGENTS.md and PR template, the AGENTS.md and PR template the portal installs, and both REVIEW.md copies say the same, limit included; AGENTS.md step 5 adds that a new requirement or a bug always has its issue.",
+      "consequences": "Reviewers accept such a line within the limit; a new requirement or a bug without its issue is an important finding. Projects that install the Compass Framework get the same rule."
     },
     {
       "id": "ADR-029",

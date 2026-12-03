@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { github } from '../github';
+import { firebaseEnabled, useSession } from '../firebase';
 import { nextVersion, release } from '../harness';
 import { store, useStore } from '../store';
 import { missingToken, tokenFor } from '../token';
@@ -18,6 +19,9 @@ export function ReleasePage({ p }: { p: Project }) {
   const { busy, run } = useAction();
   const token = tokenFor(p); // F-015 REQ-034: the project token for signed-in members
   const live = !!token && !!p.repo && !p.demo;
+  const session = useSession();
+  const sharedMode = firebaseEnabled && !session.demo;
+  const pagesToken = sharedMode ? (session.superAdmin ? store.raw().settings.githubToken : undefined) : token;
   const releaseGate = useGate(p, 'release'); // F-015 REQ-033: DM or PO release
   const tag = nextVersion(p.releases.map((r) => r.tag));
 
@@ -35,7 +39,10 @@ export function ReleasePage({ p }: { p: Project }) {
       <PageHead over="Stage 6 · Release · owner: Delivery Manager / PO" title="Release" sub="Release several features together. One click: verify CI on each agent PR, squash-merge, mark requirements Done, update the spec & handover, tag a GitHub release — the deploy workflow publishes to GitHub Pages."
         right={<>
           {p.repo?.pagesUrl && <a className="btn secondary sm" href={p.repo.pagesUrl} target="_blank" rel="noreferrer">Live site ↗</a>}
-          {live && !p.repo?.pagesUrl && <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(async () => { const pg = await github.enablePages(token!, p.repo!); store.update(p.id, (x) => ({ ...x, repo: x.repo && { ...x.repo, pagesUrl: pg.html_url } })); return 'GitHub Pages enabled'; })}>Enable GitHub Pages</Button>}
+          {/* REQ-044 AC5: switching Pages on needs Administration, so with sign-in on only super admins do it, with their creator token. */}
+          {live && !p.repo?.pagesUrl && (pagesToken
+            ? <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(async () => { const pg = await github.enablePages(pagesToken, p.repo!); store.update(p.id, (x) => ({ ...x, repo: x.repo && { ...x.repo, pagesUrl: pg.html_url } })); return 'GitHub Pages enabled'; })}>Enable GitHub Pages</Button>
+            : <span className="body-sm t-secondary">{session.superAdmin ? 'Add your creator token on Connections to switch on GitHub Pages' : 'Ask a super admin to switch on GitHub Pages'}</span>)}
         </>} />
 
       <section className="card pad-xl stack gap-md">

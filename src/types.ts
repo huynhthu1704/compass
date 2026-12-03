@@ -207,6 +207,9 @@ export interface Project {
   runs: Run[];
   releases: ReleaseRec[];
   demo?: boolean;
+  /** F-015 REQ-044: a super admin created or imported it while signed in; "Continue setup" still has to run once the
+   *  shared work token reaches the repository (starter = also add the starter site, for new repositories). */
+  setupPending?: { starter: boolean };
   createdAt: string;
   updatedAt: string;
 }

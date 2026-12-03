@@ -92,6 +92,10 @@ export function approvedBy(email: string, roles: TeamRole[], gate: Gate, superAd
   return approvalBy(email, roles, gate, superAdmin)?.text ?? null;
 }
 
+/** REQ-121 AC4: the role a design approval names without sign-in (no team, no record): the picked role that owns the
+ *  design gate (UX, else PO), else the first picked role, else "PO". */
+export const designRole = (roles: Role[]): string => GATE_ROLES.design.find((r) => roles.includes(r as Role)) || roles[0] || 'PO';
+
 /** The role an approval is signed with (the first of the person's roles that owns the gate, else "super admin") and the
  *  approvedBy text; null when the person may not pass the gate. The Firestore record uses `role` (REQ-037 AC3). */
 export function approvalBy(email: string, roles: TeamRole[], gate: Gate, superAdmin = false): { role: string; text: string } | null {
@@ -206,6 +210,47 @@ export function auditFor(ctx: { firebase: boolean; demo: boolean; signedIn: bool
   if (!usesSharedSettings({ firebase: ctx.firebase, demo: ctx.demo }) || !ctx.signedIn || !ctx.email) return null;
   if (ctx.gateBy) return `Made in Compass by ${ctx.gateBy}`;
   return auditLine(ctx.email, ctx.roles.length ? ctx.roles : ctx.superAdmin ? ['super admin'] : []);
+}
+
+/** The owner: the first entry of config/access, which the rules create with the owner alone (ADR-013, ADR-018). */
+export function ownerOf(superAdmins: string[]): string | undefined {
+  return superAdmins.length ? normalizeEmail(superAdmins[0]) : undefined;
+}
+
+/** The super admin list after switching one person on or off (REQ-046 AC1): the owner stays first and is never removed;
+ *  no duplicates; emails in lower case. */
+export function withSuperAdmin(list: string[], email: string, on: boolean): string[] {
+  const all = [...new Set(list.map(normalizeEmail))];
+  const owner = all[0], e = normalizeEmail(email);
+  const rest = all.slice(1).filter((x) => x !== e);
+  if (e === owner) return all;
+  return owner ? [owner, ...rest, ...(on ? [e] : [])] : rest;
+}
+
+export interface PersonRow { email: string; projects: string[]; badge: 'Owner' | 'Super admin' | null; superAdmin: boolean }
+/** The Users screen's people (REQ-046 AC3, SCR-8): everyone on any team and every super admin, with their project
+ *  names; the owner first, then super admins, then the rest by email. */
+export function peopleRows(teams: { name: string; members: { email: string }[] }[], superAdmins: string[]): PersonRow[] {
+  const owner = ownerOf(superAdmins), sas = new Set(superAdmins.map(normalizeEmail));
+  const map = new Map<string, string[]>();
+  for (const e of sas) map.set(e, []);
+  for (const t of teams) for (const m of t.members) { const e = normalizeEmail(m.email); map.set(e, [...(map.get(e) || []), t.name]); }
+  const rank = (e: string) => (e === owner ? 0 : sas.has(e) ? 1 : 2);
+  return [...map.entries()]
+    .map(([email, projects]) => ({ email, projects: [...new Set(projects)].sort(), superAdmin: sas.has(email), badge: email === owner ? 'Owner' as const : sas.has(email) ? 'Super admin' as const : null }))
+    .sort((a, b) => rank(a.email) - rank(b.email) || a.email.localeCompare(b.email));
+}
+
+/** Who may import or create projects (REQ-044 AC1): with sign-in configured (outside the demo), only super admins. */
+export function canAddProjects(ctx: { firebase: boolean; demo: boolean; superAdmin: boolean }): boolean {
+  return !usesSharedSettings({ firebase: ctx.firebase, demo: ctx.demo }) || ctx.superAdmin;
+}
+
+/** Why a repository owner is refused for a new or imported project (REQ-044 AC3, AC4), or null when it is the GitHub
+ *  account for new projects set on Connections. Checked before any GitHub call. */
+export function newProjectOwnerProblem(account: string | undefined, owner: string): string | null {
+  if (!account?.trim()) return 'Set the GitHub account for new projects on Connections first.';
+  return owner.toLowerCase() === account.trim().toLowerCase() ? null : `Only repositories of ${account.trim()} can be added (the GitHub account for new projects).`;
 }
 
 /** Whether the shared work token, key and settings apply (REQ-041 AC1, AC7): whenever sign-in is configured, outside
