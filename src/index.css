@@ -383,10 +383,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-height
 .account-card[aria-expanded="true"] { border-color: var(--color-border-brand); }
 .side-avatar.account-avatar { background: var(--color-bg-brand-subtle); color: var(--color-text-primary); }
 .account-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs); }
-.account-chip { display: inline-flex; align-items: center; font-size: 11px; line-height: 16px; font-weight: 600; padding: 0 6px; border-radius: var(--radius-full); background: var(--color-bg-muted); color: var(--color-text-secondary); }
-.account-chip.tone-brand { background: var(--color-bg-brand-subtle); color: var(--color-text-brand); }
-.account-chip.tone-success { background: var(--color-bg-success-subtle); color: var(--color-text-success); }
-.account-chip.tone-warning { background: var(--color-bg-warning-subtle); color: var(--color-text-warning); border: 1px solid var(--color-border-brand); }
+.account-chip { display: inline-flex; align-items: center; font-size: 11px; line-height: 16px; font-weight: 600; padding: 0 6px; border-radius: var(--radius-full); }
+.account-chip.tone-warning { border: 1px solid var(--color-border-brand); } /* colours come from the shared .tone-* classes */
 .account-role { align-items: center; padding: 0 var(--spacing-xs); }
 .account-menu { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: var(--spacing-xs); z-index: 20; display: flex; flex-direction: column; padding: var(--spacing-xs); border-radius: var(--radius-md); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); box-shadow: var(--elevation-2); }
 .account-menu-head { outline: none; display: flex; flex-direction: column; gap: 2px; padding: var(--spacing-sm); margin-bottom: var(--spacing-xs); border-bottom: 1px solid var(--color-border-subtle); font-size: 13px; color: var(--color-text-primary); }

@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { accountCard, accountChips, accountMenu, accountName, approvalCount, featureRows, projectLinks, projectState, settingsLink, signedInCard, teamLink, themeToggle, WORKSPACE_LINKS } from '../src/sidebar.ts';
+import { accountCard, accountChipClass, accountChips, accountMenu, accountName, approvalCount, featureRows, projectLinks, projectState, settingsLink, signedInCard, teamLink, themeToggle, WORKSPACE_LINKS } from '../src/sidebar.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const runs = (...statuses) => statuses.map((status) => ({ status }));
@@ -130,6 +130,18 @@ test('TC-510 (REQ-110): the footer is one account card; the account menu lists t
   assert.deepEqual(accountChips({ signedIn: true, roles: [] }).map((c) => c.label), ['Google'], 'signed in without a role on this project');
   assert.deepEqual(accountChips({ signedIn: true, demo: true, superAdmin: true, roles: ['PO'], demoRole: 'BA' }).map((c) => c.label), ['Demo · BA'], 'the demo role replaces the real roles');
   assert.deepEqual(accountChips({ signedIn: false, roles: [] }), [], 'sign-in off: no chips, the role picker shows the role');
+  // A chip class styled elsewhere may only set colours: the bare tone class `brand` once picked up the logo's
+  // .brand / .sidebar .brand rules (display: flex, padding), so "Super admin" sat lower than "Admin".
+  const rules = [...read('src/index.css').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+  for (const tone of ['brand', 'success', 'warning', 'neutral']) {
+    for (const cls of accountChipClass({ label: 'x', tone }).split(' ').filter((c) => c !== 'account-chip')) {
+      const own = new RegExp(`\\.${cls}(?![\\w-])`);
+      for (const r of rules.filter((r) => own.test(r.sel) && !r.sel.includes('.account-chip'))) {
+        const props = r.body.split(';').map((d) => d.split(':')[0].trim()).filter(Boolean);
+        assert.deepEqual(props.filter((p) => p !== 'background' && p !== 'color'), [], `"${r.sel}" changes more than colour on the ${tone} chip`);
+      }
+    }
+  }
 
   assert.deepEqual(accountMenu({ signedIn: true }), ['connections', 'theme', 'sign-out']);
   assert.deepEqual(accountMenu({ signedIn: true, demo: true }), ['theme', 'leave-demo', 'sign-out'], 'demo: no Connections (ADR-027)');

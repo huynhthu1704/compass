@@ -1,21 +1,24 @@
 # Plan: REQ-110 Centre the text in the account card's role chips
 
-Feature: F-013 · Requirements: REQ-110 · Test cases: none new (visual fix; `tests/sidebar.test.mjs` covers the chip labels)
+Feature: F-013 · Requirements: REQ-110 · Test cases: TC-510 (extended)
 Intent: compass/intent/ (F-013) · Design: compass/design/F-013.md
 
 ## Files
-- src/components/Sidebar.tsx — chip tone class becomes `tone-${tone}` instead of the bare tone name.
-- src/index.css — `.account-chip.tone-*` selectors; chips use `inline-flex` + `align-items: center`, and the chip row centres its items.
+- src/sidebar.ts — new `accountChipClass(chip)` returns `account-chip tone-<tone>`.
+- src/components/Sidebar.tsx — chips use `accountChipClass` instead of the bare tone name.
+- src/index.css — chip colours come from the shared `.tone-*` classes; the duplicate `.account-chip.<tone>` colour rules are gone (the demo chip keeps its border); chips centre their text with `inline-flex` + `align-items: center`, and the chip row centres its items.
+- tests/sidebar.test.mjs — TC-510 checks that any CSS rule outside `.account-chip` that matches a chip class sets only `background` / `color`.
 
 ## Steps
 1. Root cause: the "Super admin" chip carried class `brand`, which also matched the logo rules `.brand` (display: flex, 18px bold) and `.sidebar .brand` (extra top/bottom padding), so its text sat lower than the "Admin" chip's.
-2. Prefix tone classes with `tone-` so they cannot collide with layout classes.
-3. Centre chip text explicitly so a chip's height change never shifts the label.
+2. Use the shared `tone-*` colour classes, which set colours only.
+3. Drop the default background/colour from `.account-chip`: it comes after `.tone-*` with the same specificity and would override the tone. Every chip has a tone (`tone-neutral` is the same grey).
+4. Centre chip text explicitly so a chip's height change never shifts the label.
 
 ## Risks
-- Another place could style `.account-chip.brand` etc. — grep shows only `src/index.css` lines 385–389 use them, all renamed.
-- The demo chip (`tone-warning`) keeps its 1px border; centring keeps its text in the middle too.
+- A future rule on `.tone-*` could add layout to the chips again — TC-510 now fails if any non-chip rule matching a chip class sets more than colour.
+- A chip without a tone would lose its grey — `accountChips` always sets a tone (the `AccountChip` type requires one).
 
 ## Proof
-- `npm test` and `node compass/check-spec.mjs` pass.
-- Headless Chromium render of the account card with "Super admin" + "Admin" chips: both labels vertically centred, both chips 16px tall with `display: flex` computed the same.
+- `npm test` (TC-510 fails with the old bare tone class: `".brand" changes more than colour on the brand chip`), `node compass/check-spec.mjs`, `node compass/check-guardrails.mjs origin/main`.
+- Headless Chromium render of the account card with Super admin, Admin, Google and Demo chips: correct colours, every label vertically centred.
