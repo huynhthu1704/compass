@@ -2366,7 +2366,7 @@
         "Given a phone (below 900 px)\nWhen I open the Menu\nThen the version line is shown under the account card, within the menu width"
       ],
       "approvedBy": "the Product Owner (in chat; changed 2026-12-03: \"Only display version '1.x.x', no need for build no.\"; 2026-12-03: \"align it center instead of left\")",
-      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "approvedAt": "2026-12-03T00:00:00.000Z",
       "design": "compass/design/2026-11-28-version-history.md"
     },
     {

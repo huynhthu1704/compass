@@ -43,5 +43,7 @@ builds.
   width minus 16 px on each side.
 
 ## Notes
+The build PR sets `package.json`'s version from 0.0.0 to 1.0.0, the first release. Screenshots of the frames:
+`compass/design/screens/F-022-SCR-1.png` … `F-022-SCR-3.png`.
 The release history lives in the code next to `package.json`'s version; a unit test fails when the version has no
 entry (REQ-112 AC4). The "seen" mark is kept in the browser only (no Firestore change).
