@@ -20,7 +20,8 @@ builds.
 - Frames: light, new release https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1136 ·
   dark, no new release https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1165
 - Purpose: see which version is live; open What's new.
-- Elements: `v<release>`, e.g. `v1.0.0`; a 7 px honey dot on the right while the newest release was not opened in
+- Elements: `v<release>`, e.g. `v1.0.0`, centred under the account card (Product Owner, 2026-12-03: "align it center
+  instead of left"); a 7 px honey dot right after the number while the newest release was not opened in
   this browser (accessible name "new release").
 - States: hover = subtle background; focus ring; click, Enter or Space opens What's new; the dot is gone after What's
   new was opened. Same line with sign-in off, in the demo and signed in.

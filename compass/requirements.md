@@ -2165,7 +2165,7 @@ _AC1_
 ```gherkin
 Given any build of the portal (deployed or local)
 When I look at the bottom of the sidebar
-Then under the account card I see one small grey line with the release number from package.json, e.g. "v1.0.0", and no build number or commit
+Then under the account card I see one small grey line, centred, with the release number from package.json, e.g. "v1.0.0", and no build number or commit
 ```
 
 _AC2_

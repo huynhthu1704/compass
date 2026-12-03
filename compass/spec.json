@@ -2361,11 +2361,11 @@
       "intent": "compass/intent/2026-11-28-version-history.md",
       "story": "As anyone using the portal, I want to see which version of Compass I am on, so that I know whether a fix or feature has been deployed.",
       "ac": [
-        "Given any build of the portal (deployed or local)\nWhen I look at the bottom of the sidebar\nThen under the account card I see one small grey line with the release number from package.json, e.g. \"v1.0.0\", and no build number or commit",
+        "Given any build of the portal (deployed or local)\nWhen I look at the bottom of the sidebar\nThen under the account card I see one small grey line, centred, with the release number from package.json, e.g. \"v1.0.0\", and no build number or commit",
         "Given sign-in is off, I am in the demo, or I am signed in\nWhen I look at the bottom of the sidebar\nThen the version line is shown the same way",
         "Given a phone (below 900 px)\nWhen I open the Menu\nThen the version line is shown under the account card, within the menu width"
       ],
-      "approvedBy": "the Product Owner (in chat; changed 2026-12-03: \"Only display version '1.x.x', no need for build no.\")",
+      "approvedBy": "the Product Owner (in chat; changed 2026-12-03: \"Only display version '1.x.x', no need for build no.\"; 2026-12-03: \"align it center instead of left\")",
       "approvedAt": "2026-11-28T00:00:00.000Z",
       "design": "compass/design/2026-11-28-version-history.md"
     },
@@ -3848,7 +3848,7 @@
       "title": "The version line shows the release number only",
       "type": "Automated",
       "status": "Not run",
-      "gherkin": "Given package.json's version 1.0.0\nWhen the version label is built\nThen it is \"v1.0.0\", with no build number or commit\nAnd the sidebar footer renders the version line under the account card in every sign-in state (sign-in off, demo, signed in)\nAnd below 900 px the line stays within the menu width (TC-511 checks the CSS rule; the look is checked with screenshots)"
+      "gherkin": "Given package.json's version 1.0.0\nWhen the version label is built\nThen it is \"v1.0.0\", with no build number or commit\nAnd the sidebar footer renders the version line centred under the account card in every sign-in state (sign-in off, demo, signed in)\nAnd below 900 px the line stays within the menu width (TC-511 checks the CSS rule; the look is checked with screenshots)"
     },
     {
       "id": "TC-512",

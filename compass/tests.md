@@ -1291,7 +1291,7 @@ Covers: REQ-111 · Type: Automated · Status: Not run
 Given package.json's version 1.0.0
 When the version label is built
 Then it is "v1.0.0", with no build number or commit
-And the sidebar footer renders the version line under the account card in every sign-in state (sign-in off, demo, signed in)
+And the sidebar footer renders the version line centred under the account card in every sign-in state (sign-in off, demo, signed in)
 And below 900 px the line stays within the menu width (TC-511 checks the CSS rule; the look is checked with screenshots)
 ```
 
