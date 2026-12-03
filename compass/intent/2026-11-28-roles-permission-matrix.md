@@ -99,4 +99,13 @@ place for merging or releasing on its own.
 - Who may add or remove super admins (REQ-046 stays as it is).
 
 ## Requirements
-<filled after approval>
+- REQ-122 — Each gate is owned by the roles in the permission matrix, with code review and merge as gates of their own
+- REQ-123 — In the demo and with sign-in off, the gates follow the picked roles
+- REQ-124 — A developer approves the code review of each pull request; a self-review is marked
+- REQ-125 — A developer merges a reviewed pull request whose CI is green, and the merge goes live
+- REQ-126 — Release tags the merged changes and writes their release notes, without merging
+- REQ-127 — Creating, archiving and deleting a feature follow the roles
+- REQ-128 — UX also sets the design links, and Ops switches GitHub Pages on
+- REQ-129 — A super admin who passes a gate without its role is marked as an override
+
+Decision: ADR-029. Updated to match: REQ-033 AC1, REQ-040 AC3, REQ-080 AC2.
