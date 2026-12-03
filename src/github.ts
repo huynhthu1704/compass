@@ -3,7 +3,12 @@
  * Runs in the browser with the user's own fine-grained token (Contents, Pull requests,
  * Issues, Workflows, Administration (for creating repos / enabling Pages) — read & write).
  */
+import { withAudit } from './team';
 import type { FileChange, RepoRef } from './types';
+
+// F-015 REQ-042: the audit line for commits and pull requests (set by token.ts; null with sign-in off or in the demo).
+let auditSource: (r: RepoRef) => string | null = () => null;
+export function setAuditSource(fn: (r: RepoRef) => string | null) { auditSource = fn; }
 
 const API = 'https://api.github.com';
 
@@ -41,9 +46,20 @@ export const toRef = (r: ApiRepo): RepoRef => ({ owner: r.owner.login, name: r.n
 export const github = {
   me: (t: string) => gh<{ login: string; name: string; avatar_url: string }>(t, '/user'),
   listRepos: (t: string) => gh<ApiRepo[]>(t, '/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator'),
+  /** Every repository of one account (REQ-044 AC4): an organization's, or the token owner's own; up to 500. */
+  async listAccountRepos(t: string, account: string, isOrg: boolean) {
+    const all: ApiRepo[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const batch = await gh<ApiRepo[]>(t, isOrg ? `/orgs/${encodeURIComponent(account)}/repos?per_page=100&sort=updated&page=${page}` : `/user/repos?per_page=100&sort=updated&affiliation=owner&page=${page}`);
+      all.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return all;
+  },
   getRepo: (t: string, owner: string, name: string) => gh<ApiRepo>(t, `/repos/${owner}/${name}`),
-  createRepo: (t: string, name: string, description: string, priv: boolean) =>
-    gh<ApiRepo>(t, '/user/repos', { method: 'POST', body: JSON.stringify({ name, description, private: priv, auto_init: true }) }),
+  /** Creates a repository for the token's own account, or in the organization `org` when given (REQ-044). */
+  createRepo: (t: string, name: string, description: string, priv: boolean, org?: string) =>
+    gh<ApiRepo>(t, org ? `/orgs/${encodeURIComponent(org)}/repos` : '/user/repos', { method: 'POST', body: JSON.stringify({ name, description, private: priv, auto_init: true }) }),
 
   async tree(t: string, r: RepoRef, ref = r.defaultBranch) {
     const res = await gh<{ tree: { path: string; type: string; size?: number; sha: string }[]; truncated: boolean }>(t, `${rp(r)}/git/trees/${encodeURIComponent(ref)}?recursive=1`);
@@ -60,8 +76,17 @@ export const github = {
     }
   },
 
+  /** REQ-113: a binary file as base64 (the contents API inlines files up to 1 MB; larger ones are read as a blob). */
+  async fileBase64(t: string, r: RepoRef, path: string, ref?: string): Promise<string> {
+    const res = await gh<{ content: string; sha: string; encoding: string }>(t, `${rp(r)}/contents/${path.split('/').map(encodeURIComponent).join('/')}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`);
+    if (res.encoding === 'base64' && res.content) return res.content.replace(/\n/g, '');
+    const blob = await gh<{ content: string }>(t, `${rp(r)}/git/blobs/${res.sha}`);
+    return blob.content.replace(/\n/g, '');
+  },
+
   /** Commit many files in ONE commit on `branch` (created from `base` if missing). */
   async commit(t: string, r: RepoRef, branch: string, message: string, changes: FileChange[], base = r.defaultBranch) {
+    message = withAudit(message, auditSource(r));
     let head: string;
     try {
       head = (await gh<{ object: { sha: string } }>(t, `${rp(r)}/git/ref/heads/${encodeURIComponent(branch)}`)).object.sha;
@@ -76,7 +101,7 @@ export const github = {
     for (const c of changes) {
       if (c.action === 'delete') entries.push({ path: c.path, mode: '100644', type: 'blob', sha: null });
       else {
-        const blob = await gh<{ sha: string }>(t, `${rp(r)}/git/blobs`, { method: 'POST', body: JSON.stringify({ content: enc(c.content), encoding: 'base64' }) });
+        const blob = await gh<{ sha: string }>(t, `${rp(r)}/git/blobs`, { method: 'POST', body: JSON.stringify({ content: c.encoding === 'base64' ? c.content : enc(c.content), encoding: 'base64' }) });
         entries.push({ path: c.path, mode: '100644', type: 'blob', sha: blob.sha });
       }
     }
@@ -87,10 +112,10 @@ export const github = {
   },
 
   createPR: (t: string, r: RepoRef, title: string, head: string, body: string) =>
-    gh<{ number: number; html_url: string; head: { sha: string } }>(t, `${rp(r)}/pulls`, { method: 'POST', body: JSON.stringify({ title, head, base: r.defaultBranch, body }) }),
+    gh<{ number: number; html_url: string; head: { sha: string } }>(t, `${rp(r)}/pulls`, { method: 'POST', body: JSON.stringify({ title, head, base: r.defaultBranch, body: withAudit(body, auditSource(r)) }) }),
   getPR: (t: string, r: RepoRef, n: number) => gh<{ number: number; state: string; merged: boolean; mergeable: boolean | null; head: { sha: string; ref: string }; html_url: string; title: string }>(t, `${rp(r)}/pulls/${n}`),
   listPRs: (t: string, r: RepoRef, state = 'open') => gh<{ number: number; title: string; html_url: string; head: { ref: string; sha: string }; user: { login: string }; merged_at: string | null }[]>(t, `${rp(r)}/pulls?state=${state}&per_page=30`),
-  mergePR: (t: string, r: RepoRef, n: number, title: string) => gh<{ sha: string; merged: boolean }>(t, `${rp(r)}/pulls/${n}/merge`, { method: 'PUT', body: JSON.stringify({ merge_method: 'squash', commit_title: title }) }),
+  mergePR: (t: string, r: RepoRef, n: number, title: string, message?: string) => gh<{ sha: string; merged: boolean }>(t, `${rp(r)}/pulls/${n}/merge`, { method: 'PUT', body: JSON.stringify({ merge_method: 'squash', commit_title: title, ...(message ? { commit_message: message } : {}) }) }),
 
   /** Open issues (pull requests filtered out), newest first, up to 1000 (F-012). */
   async openIssues(t: string, r: RepoRef) {

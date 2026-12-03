@@ -1,11 +1,11 @@
 import { go } from '../App';
 import { demoProject } from '../demo';
-import { openOrCreateDemo } from '../demoOnce';
+import { openDemo as openDemoWith } from '../demoOnce';
 import { featureStage } from '../progress';
 import { useState } from 'react';
-import { canSeeProject, getSession, loadProjectToken, projectTokenOf, useSession, type ProjectAccess } from '../firebase';
+import { canSeeProject, enterDemo, firebaseEnabled, getSession, getWorkspace, useSession, useWorkspace, type ProjectAccess } from '../firebase';
 import { github, GitHubError } from '../github';
-import { missingTokenMessage, pickToken, sharedOpenProblem, sharedToOpen } from '../team';
+import { canAddProjects, missingTokenMessage, pickToken, sharedOpenProblem, sharedToOpen } from '../team';
 import { importRepo } from './Import';
 import { store, useStore } from '../store';
 import { ago, Badge, Button, PageHead, StageChip } from '../ui';
@@ -17,13 +17,16 @@ export function ProjectsPage() {
   // F-015: shared projects not on this device yet, opened from GitHub with the project's shared token (REQ-034).
   const shared = session.status === 'signed-in' && !session.demo ? sharedToOpen(session.access, all.map((p) => p.repo)) : []; // never in the demo (REQ-040 AC3)
   const inDemo = !!session.demo;
+  const ws = useWorkspace();
+  // F-015 REQ-044 AC1: with sign-in on, only super admins import or create projects.
+  const canAdd = !inDemo && canAddProjects({ firebase: firebaseEnabled, demo: inDemo, superAdmin: session.superAdmin });
+  const shared_ = firebaseEnabled && !inDemo; // signed in: GitHub work goes through the shared work token (REQ-041)
   const [opening, setOpening] = useState<string | null>(null);
   const [openErr, setOpenErr] = useState<string | null>(null);
   const openShared = async (a: ProjectAccess) => {
     setOpening(a.id); setOpenErr(null);
     try {
-      await loadProjectToken(a.id).catch(() => undefined);
-      const t = pickToken(settings.githubToken, projectTokenOf(a.id), true);
+      const t = pickToken(settings.githubToken, getWorkspace()?.workToken, true); // REQ-041: the shared work token
       if (!t) throw new Error(missingTokenMessage(true));
       const who = session.email;
       const r = await github.getRepo(t, a.repo!.owner, a.repo!.name).catch((e) => {
@@ -38,20 +41,27 @@ export function ProjectsPage() {
       go(`/p/${p.id}`);
     } catch (e) { setOpenErr(`${a.name || a.id}: ${(e as Error).message}`); } finally { setOpening(null); }
   };
-  const openDemo = () => { const { project, isNew } = openOrCreateDemo(store.get().projects, demoProject); if (isNew) store.addProject(project); go(`/p/${project.id}`); }; // one demo project only (REQ-109)
+  // REQ-109, ADR-022: one demo project, opened inside the demo session when signed in (REQ-040), super admins included.
+  const openDemo = () => { openDemoWith(store.get().projects, demoProject, session, { enterDemo, addProject: (p) => store.addProject(p), go }); };
   return (
     <div className="stack gap-xl">
       <PageHead
-        over={settings.githubUser ? `GitHub · @${settings.githubUser}` : 'Demo mode — connect GitHub to manage real repos'}
+        over={shared_ ? (ws?.workToken ? 'GitHub · shared work token' : session.superAdmin ? 'No GitHub work token yet — set it on Connections' : 'No GitHub work token yet — ask a super admin') : settings.githubUser ? `GitHub · @${settings.githubUser}` : 'Demo mode — connect GitHub to manage real repos'}
         title="Projects"
         sub="Every project is a GitHub repository with the Compass Framework: idea → requirements → test cases → code (agent PRs) → release."
         right={<>
           <Button variant="secondary" onClick={openDemo}>Open demo project</Button>
-          {!inDemo && <Button variant="secondary" onClick={() => go('/import')} disabled={!settings.githubToken} title={settings.githubToken ? '' : 'Connect GitHub first'}>Import from GitHub</Button>}
-          {!inDemo && <Button variant="accent" onClick={() => go('/new')}>+ New project</Button>}
+          {canAdd && <Button variant="secondary" onClick={() => go('/import')} disabled={!settings.githubToken} title={settings.githubToken ? '' : shared_ ? 'Add your creator token on Connections first' : 'Connect GitHub first'}>Import from GitHub</Button>}
+          {canAdd && <Button variant="accent" onClick={() => go('/new')}>+ New project</Button>}
         </>}
       />
       {openErr && <p className="body-sm t-danger" role="alert">{openErr}</p>}
+      {!canAdd && !inDemo && (
+        <div className="card stack gap-xs" role="note" style={{ padding: '12px 16px', background: 'var(--color-bg-brand-subtle)' }}>
+          <strong className="body-sm">Need a new project?</strong>
+          <span className="body-sm t-secondary">Ask a super admin to add a project.</span>
+        </div>
+      )}
       {shared.length > 0 && (
         <section className="stack gap-md" aria-labelledby="shared-heading">
           <h2 id="shared-heading" className="h3">Shared with you</h2>
@@ -69,7 +79,7 @@ export function ProjectsPage() {
       )}
       {!projects.length && shared.length > 0 ? null : !projects.length ? (
         <div className="grid-3">
-{!inDemo && <><button className="action-card recommended" onClick={() => go('/new')} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">New idea → new repo</div><div className="t-secondary">Describe the idea. Compass creates the GitHub repo with the framework, a starter site, CI and Pages deploy.</div></button>
+{canAdd && <><button className="action-card recommended" onClick={() => go('/new')} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">New idea → new repo</div><div className="t-secondary">Describe the idea. Compass creates the GitHub repo with the framework, a starter site, CI and Pages deploy.</div></button>
           <button className="action-card" onClick={() => (settings.githubToken ? go('/import') : go('/connect'))} style={{ padding: 24 }}><Badge tone="brand">Existing</Badge><div className="h3">Import a GitHub repo</div><div className="t-secondary">Pick any of your repos. Compass indexes it for RAG and installs the framework through a pull request.</div></button></>}
           <button className="action-card" onClick={openDemo} style={{ padding: 24 }}><Badge>No keys needed</Badge><div className="h3">Explore the demo</div><div className="t-secondary">A sample project with requirements, tests, an agent PR and a release — all stages work in demo mode.</div></button>
         </div>

@@ -20,7 +20,7 @@ export function approvalCount(runs: Pick<Run, 'status'>[]): ApprovalCount | null
 }
 
 /** REQ-070 / REQ-071: the project group, in order; only Team floor carries the approval count.
- *  REQ-075: no Knowledge link for any role — the page stays reachable at `/p/<id>/knowledge`. */
+ *  REQ-075: no Knowledge link for any role (REQ-076: the page itself is gone). */
 export function projectLinks(projectId: string, runs: Pick<Run, 'status'>[]): NavLink[] {
   const base = `/p/${projectId}`;
   const count = approvalCount(runs) || undefined;
@@ -65,6 +65,9 @@ export function themeToggle(theme: 'light' | 'dark'): { next: 'light' | 'dark'; 
 /** F-015 SCR-3: the Team item, shown after the project links to Admins of the project and the super admin. */
 export const teamLink = (projectId: string): NavLink => ({ key: 'team', label: 'Team', path: `/p/${projectId}/team`, icon: 'team', title: 'People on this project and their roles' });
 
+/** REQ-046, SCR-8: the super admins' Users screen, in the workspace group (only for super admins). */
+export const usersLink: NavLink = { key: 'users', label: 'Users', path: '/users', icon: 'team', title: 'Super admins and the people on every team' };
+
 /** REQ-080, ADR-015: Project settings, for every role — the last link of the project group, after Team. */
 export const settingsLink = (projectId: string): NavLink => ({ key: 'settings', label: 'Project settings', path: `/p/${projectId}/settings`, icon: 'settings' });
 
@@ -89,7 +92,7 @@ export function accountChips(a: { signedIn: boolean; demo?: boolean; superAdmin?
 
 export type AccountMenuItem = 'connections' | 'theme' | 'leave-demo' | 'sign-out';
 
-/** REQ-110 SCR-2: the account menu, top to bottom. "Try the demo" is never in the sidebar (ADR-019). */
+/** REQ-110 SCR-2: the account menu, top to bottom. "Try the demo" is never in the sidebar (ADR-019); the demo has no Connections (ADR-027). */
 export function accountMenu(a: { signedIn: boolean; demo?: boolean }): AccountMenuItem[] {
-  return ['connections', 'theme', ...(a.demo ? ['leave-demo' as const] : []), ...(a.signedIn ? ['sign-out' as const] : [])];
+  return [...(a.demo ? [] : ['connections' as const]), 'theme', ...(a.demo ? ['leave-demo' as const] : []), ...(a.signedIn ? ['sign-out' as const] : [])];
 }

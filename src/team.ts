@@ -92,6 +92,10 @@ export function approvedBy(email: string, roles: TeamRole[], gate: Gate, superAd
   return approvalBy(email, roles, gate, superAdmin)?.text ?? null;
 }
 
+/** REQ-121 AC4: the role a design approval names without sign-in (no team, no record): the picked role that owns the
+ *  design gate (UX, else PO), else the first picked role, else "PO". */
+export const designRole = (roles: Role[]): string => GATE_ROLES.design.find((r) => roles.includes(r as Role)) || roles[0] || 'PO';
+
 /** The role an approval is signed with (the first of the person's roles that owns the gate, else "super admin") and the
  *  approvedBy text; null when the person may not pass the gate. The Firestore record uses `role` (REQ-037 AC3). */
 export function approvalBy(email: string, roles: TeamRole[], gate: Gate, superAdmin = false): { role: string; text: string } | null {
@@ -149,6 +153,13 @@ export function baselineFrom(spec: ApprovalSpec): BaselineApproval[] {
 /** One change to a team, applied to the team as it is in the database at save time (never to a stale copy). */
 export type TeamOp = { kind: 'add'; email: string; roles: TeamRole[] } | { kind: 'set'; email: string; roles: TeamRole[] } | { kind: 'remove'; email: string };
 
+/** Who joins and who leaves a team between two versions of it (REQ-041 AC3): their people/{email} records gain or lose
+ *  this project in the same write as the team change. Emails are compared in lower case. */
+export function peopleChanges(before: Member[], after: Member[]): { joined: string[]; left: string[] } {
+  const b = new Set(before.map((m) => normalizeEmail(m.email))), a = new Set(after.map((m) => normalizeEmail(m.email)));
+  return { joined: [...a].filter((e) => !b.has(e)), left: [...b].filter((e) => !a.has(e)) };
+}
+
 /** Applies one change to the current team (REQ-030, REQ-031). A first team must name an Admin. */
 export function applyTeamOp(current: Member[], op: TeamOp, isNew = false): TeamResult {
   const r = op.kind === 'add' ? addMember(current, op.email, op.roles) : op.kind === 'set' ? setRoles(current, op.email, op.roles) : removeMember(current, op.email);
@@ -156,16 +167,102 @@ export function applyTeamOp(current: Member[], op: TeamOp, isNew = false): TeamR
   return r;
 }
 
-/** The GitHub token to use for a project (REQ-034, ADR-011): with sign-in on, the project's shared token wins over the
- *  person's own device token; without sign-in (or no project token yet) the device token is used, as before. */
-export function pickToken(own: string | undefined, projectToken: string | null | undefined, signedIn: boolean): string | undefined {
-  return (signedIn && projectToken) || own || undefined;
+/** The GitHub token to use for a project (REQ-041 AC1, ADR-016): with sign-in on, the shared work token that super
+ *  admins set, or nothing; a token saved on the person's device is never used for a team project. With sign-in off,
+ *  the device token, exactly as before. */
+export function pickToken(own: string | undefined, workToken: string | null | undefined, signedIn: boolean): string | undefined {
+  return signedIn ? workToken || undefined : own || undefined;
 }
 
-/** What a person sees when no GitHub token is available for a project (REQ-034 AC4). With team access the fix is the
- *  project's shared token, so they are told to ask an Admin; without sign-in, to connect their own account. */
+/** What a person sees when no GitHub token is available (REQ-041 AC5): with sign-in on, only a super admin can set it. */
 export function missingTokenMessage(signedIn: boolean): string {
-  return signedIn ? "The project's GitHub token is missing or expired — ask an Admin" : 'Connect GitHub first';
+  return signedIn ? 'No GitHub token yet — ask a super admin' : 'Connect GitHub first';
+}
+
+/** The shared settings that replace the device's own while someone is signed in, outside the demo (REQ-041 AC1, AC2,
+ *  ADR-017): the Anthropic key (none → agents run in demo mode), the model and auto-sync the super admins chose.
+ *  Null with sign-in off or in the demo: the device's settings apply, as before (AC7). */
+export function workspaceSettings(ws: { anthropicKey?: string; model?: string; autoSync?: boolean } | null | undefined, ctx: { signedIn: boolean; demo: boolean }): { apiKey: string | undefined; model: string; autoSync: boolean } | null {
+  if (!ctx.signedIn || ctx.demo) return null;
+  return { apiKey: ws?.anthropicKey || undefined, model: ws?.model || 'claude-sonnet-5-5', autoSync: ws?.autoSync ?? true };
+}
+
+/** The audit line at the end of a commit or pull request made through Compass (REQ-042, ADR-016): who did it, with the
+ *  role that passed the gate or their roles on the project. It helps people read GitHub's history; it is not proof. */
+export function auditLine(email: string, roles: string[] | string): string {
+  const r = Array.isArray(roles) ? roles.join(', ') : roles;
+  return `Made in Compass by ${normalizeEmail(email)}${r ? ` (${r})` : ''}`;
+}
+
+/** Adds the audit line once, at the end; nothing when there is no line (sign-in off, the demo). Only a line already at
+ *  the very end counts, so text written by an agent that mentions the phrase never replaces the real line. */
+export function withAudit(text: string, line: string | null | undefined): string {
+  if (!line) return text;
+  const last = text.trimEnd().split('\n').pop() || '';
+  if (last.startsWith('Made in Compass by ')) return text;
+  return `${text.trimEnd()}\n\n${line}`;
+}
+
+/** Which audit line Compass adds (REQ-042): none with sign-in off, in the demo or when nobody is signed in; after a gate,
+ *  the approval record's "email (role)"; otherwise the person's roles on the project ("super admin" when they are a super
+ *  admin with no team roles). */
+export function auditFor(ctx: { firebase: boolean; demo: boolean; signedIn: boolean; email?: string; superAdmin: boolean; roles: string[]; gateBy?: string | null }): string | null {
+  if (!usesSharedSettings({ firebase: ctx.firebase, demo: ctx.demo }) || !ctx.signedIn || !ctx.email) return null;
+  if (ctx.gateBy) return `Made in Compass by ${ctx.gateBy}`;
+  return auditLine(ctx.email, ctx.roles.length ? ctx.roles : ctx.superAdmin ? ['super admin'] : []);
+}
+
+/** The owner: the first entry of config/access, which the rules create with the owner alone (ADR-013, ADR-018). */
+export function ownerOf(superAdmins: string[]): string | undefined {
+  return superAdmins.length ? normalizeEmail(superAdmins[0]) : undefined;
+}
+
+/** The super admin list after switching one person on or off (REQ-046 AC1): the owner stays first and is never removed;
+ *  no duplicates; emails in lower case. */
+export function withSuperAdmin(list: string[], email: string, on: boolean): string[] {
+  const all = [...new Set(list.map(normalizeEmail))];
+  const owner = all[0], e = normalizeEmail(email);
+  const rest = all.slice(1).filter((x) => x !== e);
+  if (e === owner) return all;
+  return owner ? [owner, ...rest, ...(on ? [e] : [])] : rest;
+}
+
+export interface PersonRow { email: string; projects: string[]; badge: 'Owner' | 'Super admin' | null; superAdmin: boolean }
+/** The Users screen's people (REQ-046 AC3, SCR-8): everyone on any team and every super admin, with their project
+ *  names; the owner first, then super admins, then the rest by email. */
+export function peopleRows(teams: { name: string; members: { email: string }[] }[], superAdmins: string[]): PersonRow[] {
+  const owner = ownerOf(superAdmins), sas = new Set(superAdmins.map(normalizeEmail));
+  const map = new Map<string, string[]>();
+  for (const e of sas) map.set(e, []);
+  for (const t of teams) for (const m of t.members) { const e = normalizeEmail(m.email); map.set(e, [...(map.get(e) || []), t.name]); }
+  const rank = (e: string) => (e === owner ? 0 : sas.has(e) ? 1 : 2);
+  return [...map.entries()]
+    .map(([email, projects]) => ({ email, projects: [...new Set(projects)].sort(), superAdmin: sas.has(email), badge: email === owner ? 'Owner' as const : sas.has(email) ? 'Super admin' as const : null }))
+    .sort((a, b) => rank(a.email) - rank(b.email) || a.email.localeCompare(b.email));
+}
+
+/** Who may import or create projects (REQ-044 AC1): with sign-in configured (outside the demo), only super admins. */
+export function canAddProjects(ctx: { firebase: boolean; demo: boolean; superAdmin: boolean }): boolean {
+  return !usesSharedSettings({ firebase: ctx.firebase, demo: ctx.demo }) || ctx.superAdmin;
+}
+
+/** Why a repository owner is refused for a new or imported project (REQ-044 AC3, AC4), or null when it is the GitHub
+ *  account for new projects set on Connections. Checked before any GitHub call. */
+export function newProjectOwnerProblem(account: string | undefined, owner: string): string | null {
+  if (!account?.trim()) return 'Set the GitHub account for new projects on Connections first.';
+  return owner.toLowerCase() === account.trim().toLowerCase() ? null : `Only repositories of ${account.trim()} can be added (the GitHub account for new projects).`;
+}
+
+/** Whether the shared work token, key and settings apply (REQ-041 AC1, AC7): whenever sign-in is configured, outside
+ *  the demo — also while signing in or after signing out, so a device token never reaches a team project meanwhile. */
+export function usesSharedSettings(ctx: { firebase: boolean; demo: boolean }): boolean {
+  return ctx.firebase && !ctx.demo;
+}
+
+/** Who may open Connections (REQ-041 AC2, REQ-110 AC2 as amended by ADR-020 and ADR-027): nobody in the demo;
+ *  otherwise, with sign-in on, only super admins, and with sign-in off, everyone. */
+export function canOpenConnections(ctx: { signedIn: boolean; demo: boolean; superAdmin: boolean }): boolean {
+  return !ctx.demo && (!ctx.signedIn || ctx.superAdmin); // ADR-027: never in the demo
 }
 
 /** A copy of the spec with these requirements In build; never changes the input. approveRun applies it to the store only
@@ -207,6 +304,20 @@ export function projectVisible(p: { repo: { owner: string; name: string } | null
   if (s.demo) return !!p.demo;
   if (s.superAdmin) return true;
   return !!p.repo && s.accessIds.includes(`${p.repo.owner}__${p.repo.name}`.toLowerCase());
+}
+
+/** The route part of a location hash: "#/p/abc?x=1" → "/p/abc"; empty → "/". */
+export const routeOf = (hash: string) => hash.replace(/^#/, '').split('?')[0] || '/';
+
+/** REQ-040 AC4, ADR-026: in the demo, before a role is picked, the role screen covers every route — so a navigation away
+ *  from the route the demo was opened on (the browser Back button) leaves the demo instead of trapping the person. */
+export function leavesDemoOnNavigate(s: { demo?: boolean; hasRole: boolean; entry?: string; route: string }): boolean {
+  return !!s.demo && !s.hasRole && s.entry !== undefined && s.route !== s.entry;
+}
+
+/** ADR-022: a signed-in person, super admins included, opens the demo project only inside the demo session. */
+export function opensDemoSession(s: { status: string; demo?: boolean }): boolean {
+  return s.status === 'signed-in' && !s.demo;
 }
 
 /** "<email> (<role>)" → { email, role }; null for older free-text values such as "PO" or "the Product Owner". */

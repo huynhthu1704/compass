@@ -142,6 +142,8 @@ button.chip { cursor: pointer; }
 
 .field { display: flex; flex-direction: column; gap: var(--spacing-xs); }
 .field label { font-size: 14px; line-height: 20px; font-weight: 500; }
+/* REQ-010 AC4: ticked checkboxes and radio buttons are honey; the browser draws a dark mark on it */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-bg-brand); }
 .input, .textarea, .select { width: 100%; padding: var(--spacing-sm) var(--spacing-md); border-radius: var(--radius-md); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); color: var(--color-text-primary); }
 .input::placeholder, .textarea::placeholder { color: var(--color-text-tertiary); }
 .input:focus, .textarea:focus, .select:focus { outline: none; border-color: var(--color-border-focus); box-shadow: var(--focus-ring); }
@@ -390,7 +392,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-height
 .account-menu-head { outline: none; display: flex; flex-direction: column; gap: 2px; padding: var(--spacing-sm); margin-bottom: var(--spacing-xs); border-bottom: 1px solid var(--color-border-subtle); font-size: 13px; color: var(--color-text-primary); }
 .account-menu-items { display: flex; flex-direction: column; }
 .account-menu-head span { font-size: 12px; color: var(--color-text-tertiary); overflow-wrap: break-word; }
-.account-menu button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: var(--spacing-sm); padding: 7px var(--spacing-sm); border-radius: var(--radius-sm); font-size: 13px; color: var(--color-text-primary); }
+.account-menu button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-sm); padding: 7px var(--spacing-sm); border-radius: var(--radius-sm); font-size: 13px; color: var(--color-text-primary); }
 .account-menu button .icon { flex: none; color: var(--color-text-tertiary); }
 .account-menu button:hover, .account-menu button:focus-visible { background: var(--color-bg-subtle); }
 .account-menu-hint { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--color-text-tertiary); }

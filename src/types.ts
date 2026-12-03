@@ -2,6 +2,15 @@
 
 export type Role = 'PO' | 'BA' | 'DM' | 'UX' | 'Dev' | 'QA' | 'Ops';
 export type Lang = 'en' | 'vi';
+/** REQ-121: the roles in the order the role screen and the sidebar list them. */
+export const ROLE_ORDER: Role[] = ['PO', 'BA', 'DM', 'UX', 'Dev', 'QA', 'Ops'];
+/** REQ-121: the roles picked on "What's your role?" (demo or sign-in off); a browser that saved one `role` keeps it. */
+export const pickedRoles = (s: { roles?: Role[]; role?: Role }): Role[] => ROLE_ORDER.filter((r) => (s.roles ?? (s.role ? [s.role] : [])).includes(r));
+/** REQ-121: ticks or unticks a role; with keepOne the last role stays ticked. */
+export function toggleRole(roles: Role[], r: Role, keepOne = false): Role[] {
+  if (!roles.includes(r)) return ROLE_ORDER.filter((x) => x === r || roles.includes(x));
+  return keepOne && roles.length === 1 ? roles : roles.filter((x) => x !== r);
+}
 
 /** Pipeline stages a project moves through. Each stage is owned by an agent in the harness. */
 export type Stage = 'idea' | 'requirements' | 'design' | 'tests' | 'build' | 'release';
@@ -32,7 +41,19 @@ export interface Idea {
   risks: string[];
   approvedBy?: string;     // F-015 REQ-036: who approved the intent, "<email> (<role>)"
   approvedAt?: string;
+  attachments?: Attachment[]; // F-001 REQ-113: files attached to the business need
   stack?: string;          // (v1) moved to Spec.stack
+}
+
+/** F-001 REQ-113: a file attached to a feature's business need, stored at `path` in the project's repo. */
+export type AttachmentKind = 'image' | 'pdf' | 'other';
+export interface Attachment {
+  name: string;            // the name as picked
+  path: string;            // compass/intent/attachments/F-xxx/<safe name>
+  type: string;            // MIME type
+  kind: AttachmentKind;    // image and pdf go to the Ideation agent; other only by name
+  size: number;            // bytes
+  data?: string;           // base64, only for demo / local projects (kept in this browser, never committed)
 }
 
 export interface DesignScreen {
@@ -108,6 +129,7 @@ export interface FileChange {
   content: string;
   before?: string;
   reason?: string;
+  encoding?: 'base64';     // REQ-113: content is already base64 (binary files)
 }
 
 export type StepKind = 'plan' | 'retrieve' | 'tool_call' | 'tool_result' | 'model' | 'guardrail' | 'eval' | 'approval' | 'github' | 'error';
@@ -185,12 +207,16 @@ export interface Project {
   runs: Run[];
   releases: ReleaseRec[];
   demo?: boolean;
+  /** F-015 REQ-044: a super admin created or imported it while signed in; "Continue setup" still has to run once the
+   *  shared work token reaches the repository (starter = also add the starter site, for new repositories). */
+  setupPending?: { starter: boolean };
   createdAt: string;
   updatedAt: string;
 }
 
 export interface Settings {
-  role?: Role;
+  roles?: Role[];      // REQ-121: the picked roles; read them with pickedRoles()
+  role?: Role;        // the single role saved before REQ-121, read only by pickedRoles()
   lang: Lang;
   theme: 'light' | 'dark';
   githubToken?: string;

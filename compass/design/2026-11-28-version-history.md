@@ -11,27 +11,24 @@ card at the bottom of the 248 px sidebar (Body/Small, text/tertiary). It reuses 
 for Close and the Account / Chip tones for the version tag (brand) and "Current" (success). What's new is a 520 px
 dialog (surface, border, radius 16, shadow) over a dimmed page. No new library.
 
-**Proposed change to REQ-111's wording:** the line reads `v1.0.0 · build 142 · 2686b3d` without the word "Compass".
-With "Compass" it is 221–236 px wide and only ~193 px is free next to the dot in the 248 px sidebar, so the commit id
-would be cut off; the sidebar brand right above already says "Compass". Needs the Product Owner's OK.
+**Release number only** (Product Owner, 2026-12-03: "Only display version '1.x.x', no need for build no."): the line
+shows `v1.0.0` from `package.json` — no build number, commit, build date or tooltip, the same on deployed and local
+builds.
 
 ## Screens
 ### SCR-1 · Version line — REQ-111, REQ-112
-- Frames: light, new release, hover https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1136 ·
+- Frames: light, new release https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1136 ·
   dark, no new release https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1165
 - Purpose: see which version is live; open What's new.
-- Elements: `v<release> · build <n> · <7-character commit>` (local build: `v<release> · dev`), cut off with … if ever
-  too long; a 7 px honey dot on the right while the newest release was not opened in this browser (accessible name
-  "new release").
-- States: hover = subtle background and a tooltip "Built 28 Nov 2026, 10:43" (also on keyboard focus); focus ring;
-  click, Enter or Space opens What's new; the dot is gone after What's new was opened. Same line with sign-in off, in
-  the demo and signed in.
+- Elements: `v<release>`, e.g. `v1.0.0`; a 7 px honey dot on the right while the newest release was not opened in
+  this browser (accessible name "new release").
+- States: hover = subtle background; focus ring; click, Enter or Space opens What's new; the dot is gone after What's
+  new was opened. Same line with sign-in off, in the demo and signed in.
 
 ### SCR-2 · What's new — REQ-112
 - Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=309-1227
 - Purpose: read what changed in each version.
-- Elements (top to bottom): "✨ What's new" + Close (ghost button); a honey box "Version you're using · v1.0.0 · build
-  142"; per day a heading "📅 Saturday, 28 November 2026"; per release its tag chip `v1.0.0` and, for the release you
+- Elements (top to bottom): "✨ What's new" + Close (ghost button); a honey box "Version you're using · v1.0.0"; per day a heading "📅 Saturday, 28 November 2026"; per release its tag chip `v1.0.0` and, for the release you
   are on, a "Current" chip; its entries (What's new / Entry: icon, title, one or two sentences). Releases and days
   newest first; the dialog body scrolls when long.
 - First release v1.0.0 (2026-11-28): From idea to release in one place · An agent team you can watch · Quote and ask ·

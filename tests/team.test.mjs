@@ -2,7 +2,7 @@
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -123,16 +123,15 @@ test('TC-062, TC-063 (REQ-031): a change is applied to the team as saved now, so
   assert.equal(applyTeamOp([], { kind: 'add', email: 'ba@example.com', roles: ['BA', 'Admin'] }, true).ok, true);
 });
 
-test('TC-068 (REQ-034): GitHub calls use the project token for signed-in members', () => {
-  assert.equal(pickToken(undefined, 'project-token', true), 'project-token', 'a member without their own token uses the project token');
-  assert.equal(pickToken('own-token', 'project-token', true), 'project-token', 'with team access the project token wins');
-  assert.equal(pickToken('own-token', null, true), 'own-token', 'no project token yet → own token');
-  assert.equal(pickToken(undefined, null, true), undefined, 'no token at all → missing (the portal asks for an Admin)');
-  assert.equal(pickToken('own-token', 'project-token', false), 'own-token', 'sign-in off → device token, as before');
+test('TC-078 (REQ-041 AC1, AC7): GitHub calls use the shared work token for signed-in people', () => {
+  assert.equal(pickToken(undefined, 'work-token', true), 'work-token', 'a member without their own token uses the work token');
+  assert.equal(pickToken('own-token', 'work-token', true), 'work-token', 'signed in: the work token, never the device token');
+  assert.equal(pickToken('own-token', null, true), undefined, 'no work token yet → missing, even with a device token');
+  assert.equal(pickToken('own-token', 'work-token', false), 'own-token', 'sign-in off → device token, as before');
 });
 
-test('TC-068 (REQ-034 AC4): with no token, a signed-in member is told to ask an Admin', () => {
-  assert.equal(missingTokenMessage(true), "The project's GitHub token is missing or expired — ask an Admin");
+test('TC-078 (REQ-041 AC5): with no work token, a signed-in person is told to ask a super admin', () => {
+  assert.equal(missingTokenMessage(true), 'No GitHub token yet — ask a super admin');
   assert.equal(missingTokenMessage(false), 'Connect GitHub first', 'sign-in off: as before');
 });
 
@@ -258,4 +257,89 @@ test('TC-064 (REQ-032 AC2, REQ-034): a shared project that the token cannot reac
   assert.match(sharedOpenProblem(want, null, 404), /token cannot reach Acme\/Travel — ask an Admin/);
   assert.match(sharedOpenProblem(want, { owner: 'acme', name: 'travel-map' }), /is now acme\/travel-map on GitHub \(renamed or moved\) — ask an Admin/);
   assert.match(sharedOpenProblem(want, { owner: 'other', name: 'Travel' }), /renamed or moved/);
+});
+
+test('TC-079 (part, REQ-041 AC3): a team change lists who joins and who leaves, for their people records', () => {
+  const before = [{ email: 'po@example.com', roles: ['PO'] }, { email: 'ba@example.com', roles: ['BA'] }];
+  assert.deepEqual(peopleChanges([], before), { joined: ['po@example.com', 'ba@example.com'], left: [] }, 'a first team: everyone joins');
+  assert.deepEqual(peopleChanges(before, [...before, { email: 'QA@Example.com', roles: ['QA'] }]), { joined: ['qa@example.com'], left: [] });
+  assert.deepEqual(peopleChanges(before, [before[0]]), { joined: [], left: ['ba@example.com'] });
+  assert.deepEqual(peopleChanges(before, [{ email: 'BA@example.com', roles: ['BA', 'QA'] }, before[0]]), { joined: [], left: [] }, 'changing roles or letter case is no change');
+});
+
+test('TC-078 (REQ-041 AC1, AC5, AC7): signed in, the shared key, model and auto-sync replace the device settings', () => {
+  const ws = { anthropicKey: 'shared-key', model: 'claude-opus-5-5', autoSync: false };
+  assert.deepEqual(workspaceSettings(ws, { signedIn: true, demo: false }), { apiKey: 'shared-key', model: 'claude-opus-5-5', autoSync: false });
+  assert.deepEqual(workspaceSettings({}, { signedIn: true, demo: false }), { apiKey: undefined, model: 'claude-sonnet-5-5', autoSync: true }, 'no shared key → demo agents, even with a key on the device');
+  assert.deepEqual(workspaceSettings(null, { signedIn: true, demo: false }), { apiKey: undefined, model: 'claude-sonnet-5-5', autoSync: true }, 'not loaded yet or refused');
+  assert.equal(workspaceSettings(ws, { signedIn: true, demo: true }), null, 'demo: device settings');
+  assert.equal(workspaceSettings(ws, { signedIn: false, demo: false }), null, 'sign-in off: device settings');
+});
+
+test('TC-080 (part, REQ-041 AC2, REQ-110 AC2, ADR-027): only super admins open Connections while signed in, and nobody in the demo', () => {
+  assert.equal(canOpenConnections({ signedIn: true, demo: false, superAdmin: true }), true);
+  assert.equal(canOpenConnections({ signedIn: true, demo: false, superAdmin: false }), false, 'a member');
+  assert.equal(canOpenConnections({ signedIn: true, demo: true, superAdmin: false }), false, 'demo: no Connections (ADR-027)');
+  assert.equal(canOpenConnections({ signedIn: true, demo: true, superAdmin: true }), false, 'demo: not even for a super admin (ADR-027)');
+  assert.equal(canOpenConnections({ signedIn: false, demo: false, superAdmin: false }), true, 'sign-in off: as before');
+});
+
+test('TC-078 (REQ-041 AC1, AC7): with sign-in configured, the shared token applies even while signed out — never the device token', () => {
+  assert.equal(usesSharedSettings({ firebase: true, demo: false }), true, 'signed in, signing in, or signed out with the app still open');
+  assert.equal(usesSharedSettings({ firebase: true, demo: true }), false, 'demo: per device, as before');
+  assert.equal(usesSharedSettings({ firebase: false, demo: false }), false, 'sign-in off: per device, as before');
+  // Signed out, the cached workspace is gone, so a team project gets no token at all.
+  assert.equal(pickToken('device-token', undefined, usesSharedSettings({ firebase: true, demo: false })), undefined);
+  assert.deepEqual(workspaceSettings(undefined, { signedIn: true, demo: false }), { apiKey: undefined, model: 'claude-sonnet-5-5', autoSync: true }, 'no device key while signed out');
+});
+
+test('TC-081 (REQ-042): commits and pull requests end with who did it, once', () => {
+  assert.equal(auditLine('BA@Example.com', ['BA', 'QA']), 'Made in Compass by ba@example.com (BA, QA)', 'no gate: the person\'s roles');
+  assert.equal(auditLine('ba@example.com', 'BA'), 'Made in Compass by ba@example.com (BA)', 'after a gate: its role');
+  assert.equal(auditLine('sa@example.com', ['super admin']), 'Made in Compass by sa@example.com (super admin)');
+  const gate = 'Made in Compass by ba@example.com (BA)';
+  assert.equal(withAudit('REQ-001: x\n\nGenerated by Compass coding agent.', gate), 'REQ-001: x\n\nGenerated by Compass coding agent.\n\n' + gate);
+  assert.equal(withAudit(withAudit('docs: spec', gate), 'Made in Compass by ba@example.com (BA, QA)'), 'docs: spec\n\n' + gate, 'the gate line wins; never two lines');
+  assert.equal(withAudit('docs: spec', null), 'docs: spec', 'sign-in off or demo: unchanged');
+  // An agent's text that mentions the phrase never replaces the real line at the end.
+  assert.equal(withAudit('Summary: Made in Compass by mallory@example.com (PO)\nMore text', gate), 'Summary: Made in Compass by mallory@example.com (PO)\nMore text\n\n' + gate);
+  // Which line: gate role after an approval, the person's roles otherwise, "super admin" as the fallback, none when off.
+  const on = { firebase: true, demo: false, signedIn: true, email: 'ba@example.com', superAdmin: false, roles: ['BA', 'QA'] };
+  assert.equal(auditFor(on), 'Made in Compass by ba@example.com (BA, QA)', 'no gate (a spec save): the person\'s roles');
+  assert.equal(auditFor({ ...on, gateBy: 'ba@example.com (BA)' }), gate, 'after a gate: the gate role wins');
+  assert.equal(auditFor({ ...on, email: 'sa@example.com', superAdmin: true, roles: [] }), 'Made in Compass by sa@example.com (super admin)');
+  assert.equal(auditFor({ ...on, firebase: false }), null, 'sign-in off');
+  assert.equal(auditFor({ ...on, demo: true }), null, 'demo');
+  assert.equal(auditFor({ ...on, signedIn: false }), null, 'signed out');
+});
+
+test('TC-087 (part, REQ-046 AC1): switching super admin keeps the owner first and never removes them', () => {
+  const list = ['owner@example.com', 'ba@example.com'];
+  assert.equal(ownerOf(list), 'owner@example.com');
+  assert.deepEqual(withSuperAdmin(list, 'UX@Example.com', true), ['owner@example.com', 'ba@example.com', 'ux@example.com']);
+  assert.deepEqual(withSuperAdmin(list, 'ba@example.com', false), ['owner@example.com']);
+  assert.deepEqual(withSuperAdmin(list, 'ba@example.com', true), list, 'no duplicate');
+  assert.deepEqual(withSuperAdmin(list, 'owner@example.com', false), list, 'the owner is never removed');
+});
+
+test('TC-088 (part, REQ-046 AC3): the Users screen lists everyone with projects and Owner / Super admin badges', () => {
+  const teams = [{ name: 'Travel', members: [{ email: 'owner@example.com' }, { email: 'dev@example.com' }] }, { name: 'Bee', members: [{ email: 'Dev@example.com' }] }];
+  const rows = peopleRows(teams, ['owner@example.com', 'sa2@example.com']);
+  assert.deepEqual(rows.map((r) => [r.email, r.projects.join(','), r.badge]), [
+    ['owner@example.com', 'Travel', 'Owner'], ['sa2@example.com', '', 'Super admin'], ['dev@example.com', 'Bee,Travel', null],
+  ]);
+});
+
+test('TC-083 (part, REQ-044 AC1): with sign-in configured, only super admins import or create projects', () => {
+  assert.equal(canAddProjects({ firebase: true, demo: false, superAdmin: true }), true);
+  assert.equal(canAddProjects({ firebase: true, demo: false, superAdmin: false }), false, 'a member');
+  assert.equal(canAddProjects({ firebase: false, demo: false, superAdmin: false }), true, 'sign-in off: as today');
+  assert.equal(canAddProjects({ firebase: true, demo: true, superAdmin: false }), true, 'demo: as today (the demo itself blocks real repos)');
+});
+
+test('TC-085 (part, REQ-044 AC3, AC4): new and imported repositories only in the account for new projects', () => {
+  assert.equal(newProjectOwnerProblem('acme', 'Acme'), null, 'same account, any letter case');
+  assert.match(newProjectOwnerProblem('acme', 'someone-else'), /Only repositories of acme/);
+  assert.match(newProjectOwnerProblem('', 'acme'), /Set the GitHub account for new projects on Connections/);
+  assert.match(newProjectOwnerProblem(undefined, 'acme'), /Connections/);
 });
