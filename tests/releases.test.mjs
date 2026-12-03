@@ -36,6 +36,7 @@ test('TC-511 (REQ-111): the version line shows the release number only, centred 
 test('TC-512 (REQ-112): the release history matches package.json and lists releases newest first', () => {
   const versions = RELEASES.map((r) => r.version);
   assert.equal(versions.filter((v) => v === pkg.version).length, 1, `package.json's version ${pkg.version} has exactly one entry in src/releases.ts`);
+  assert.equal(RELEASES[0].version, pkg.version, "package.json's version is the newest release, so the dot (current release) and \"newest\" are the same");
   assert.equal(new Set(versions).size, versions.length, 'no version twice');
   for (let i = 1; i < RELEASES.length; i++) assert.ok(RELEASES[i - 1].date >= RELEASES[i].date, `${versions[i - 1]} is not older than ${versions[i]}`);
   for (const r of RELEASES) {
