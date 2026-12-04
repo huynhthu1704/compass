@@ -44,7 +44,7 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
             {d.releases.map((r) => (
               <div key={r.version} className="stack gap-md">
                 <div className="row gap-sm">
-                  {/* not the "brand" tone class: it also matches the logo's .brand rules (#164) */}
+                  {/* not the "brand" tone class: it also matches the logo's .brand rules (bug 164) */}
                   <span className="account-chip whats-new-tag">{versionLabel(r.version)}</span>
                   {r.version === APP_VERSION && <span className="account-chip success">Current</span>}
                 </div>
