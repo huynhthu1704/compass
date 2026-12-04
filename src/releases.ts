@@ -45,7 +45,14 @@ export const dayLabel = (date: string): string =>
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 const SEEN_KEY = 'compass-seen-release';
-const browserStorage = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
+// Even reading `localStorage` throws (SecurityError) when the browser blocks site storage, so it is read inside a try.
+function browserStorage(): Storage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 /** REQ-112 AC3: the dot shows until What's new was opened for this version in this browser. Blocked storage → no dot. */
 export function hasUnseenRelease(version: string, storage: Storage | undefined = browserStorage()): boolean {

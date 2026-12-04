@@ -70,6 +70,15 @@ test('TC-512 (REQ-112): the new-release dot shows until What\'s new is opened, a
   assert.equal(hasUnseenRelease('1.0.0', blocked), false, 'blocked storage → no dot');
   assert.doesNotThrow(() => markReleaseSeen('1.0.0', blocked));
   assert.equal(hasUnseenRelease('1.0.0', undefined), false, 'no storage at all → no dot');
+  // Blocked site storage: even reading globalThis.localStorage throws (SecurityError) — the page must not break.
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try {
+    assert.equal(hasUnseenRelease('1.0.0'), false, 'reading localStorage throws → no dot, no error');
+    assert.doesNotThrow(() => markReleaseSeen('1.0.0'));
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage;
+  }
 
   const dlg = read('src/components/WhatsNew.tsx');
   assert.match(dlg, /markReleaseSeen\(APP_VERSION\)/, 'opening marks the release as seen');
@@ -87,5 +96,6 @@ test('TC-512 (REQ-112): clicking the line opens What\'s new; Escape, Close or th
   assert.match(dlg, /role="dialog" aria-modal="true"/);
   assert.match(dlg, /e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeRef\.current\(\)/, 'Escape closes');
   assert.match(dlg, /onClick=\{onClose\}>Close<\/button>/, 'Close closes');
-  assert.match(dlg, /e\.target === e\.currentTarget\) onClose\(\)/, 'a click on the dimmed page closes');
+  // preventDefault on mousedown keeps the browser from moving focus to <body> after the dialog closed (review of #167)
+  assert.match(dlg, /e\.target === e\.currentTarget\) \{ e\.preventDefault\(\); onClose\(\); \}/, 'a click on the dimmed page closes and focus returns');
 });

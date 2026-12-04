@@ -28,7 +28,7 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
   }, []);
 
   return (
-    <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); onClose(); } }}>
       <div className="dialog whats-new stack gap-lg" role="dialog" aria-modal="true" aria-labelledby="whats-new-title" ref={box} tabIndex={-1}>
         <div className="row gap-sm whats-new-head">
           <h2 id="whats-new-title" className="h4 grow"><span aria-hidden>✨ </span>What's new</h2>
