@@ -402,6 +402,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-height
 .account-menu .account-menu-danger .icon { color: var(--color-text-danger); }
 @media (max-width: 900px) { .account { display: flex; flex-direction: column-reverse; } .account-menu { position: static; margin-bottom: var(--spacing-xs); box-shadow: none; } } /* the phone menu is not a fixed height: open in place, above the card */
 
+/* F-022 · version line (REQ-111) and What's new (REQ-112) — design compass/design/2026-11-28-version-history.md */
+.version-line { all: unset; box-sizing: border-box; cursor: pointer; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 2px var(--spacing-sm); border-radius: var(--radius-sm); font-size: 13px; line-height: 20px; color: var(--color-text-tertiary); }
+.version-line:hover { background: var(--color-bg-subtle); color: var(--color-text-secondary); }
+.version-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-bg-brand); }
+.whats-new { width: min(520px, 100%); padding: var(--spacing-xl); }
+.whats-new-current { padding: 10px var(--spacing-md); border-radius: var(--radius-md); background: var(--color-bg-brand-subtle); }
+.whats-new-day { margin: 0; font-weight: 600; }
+.account-chip.whats-new-tag { background: var(--color-bg-brand-subtle); color: var(--color-text-brand); }
+.whats-new-item { align-items: flex-start; }
+.whats-new-icon { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--color-bg-subtle); font-size: 16px; }
+@media (max-width: 900px) { .whats-new { padding: var(--spacing-lg); } } /* the phone dialog stays within the screen (16 px backdrop padding) */
+
 /* F-020 · quote an agent answer and ask (REQ-050 … REQ-054; design compass/design/F-020.md) */
 .quote-pill { flex: none; border: 1px solid var(--color-border-default); background: var(--color-bg-surface); color: var(--color-text-secondary); border-radius: var(--radius-full); padding: 2px var(--spacing-md); font-size: 12px; line-height: 18px; cursor: pointer; user-select: none; }
 .quote-pill:hover { background: var(--color-bg-subtle); color: var(--color-text-primary); }
