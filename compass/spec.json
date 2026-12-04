@@ -2290,7 +2290,8 @@
         "Given a design saved before this change, without layouts\nWhen the Design page opens it\nThen it shows as before, says the screens can be drawn by hand or after a Redesign, and the manual path (draw, link, approve) still works"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-115",
@@ -2307,7 +2308,8 @@
         "Given a code that was never confirmed, was confirmed by someone else's account or is older than 10 minutes\nWhen the plugin tries to use it\nThen sign-in fails with a message saying why, and nothing is read"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-116",
@@ -2325,7 +2327,8 @@
         "Given a run that fails part-way (network, Claude error, Figma error)\nWhen the plugin stops\nThen the frames already drawn stay, the run says which screens are missing, and the design stays a Draft in Compass"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-117",
@@ -2340,7 +2343,8 @@
         "Given a screen that still has a problem after 3 fix rounds\nWhen the agent stops\nThen it leaves the screen as it is and the run report lists the open problem for that screen, so a person can fix it"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-118",
@@ -2356,7 +2360,8 @@
         "Given the links saved\nWhen anyone opens the feature's Design page in the portal\nThen the preview shows the drawn section, and approval works as before (UX or PO; coding stays locked until then)"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-119",
@@ -2371,7 +2376,8 @@
         "Given a screen whose layout did not change\nWhen the plugin runs again\nThen that frame is not touched, including changes a person made to it by hand"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     },
     {
       "id": "REQ-120",
@@ -2386,7 +2392,8 @@
         "Given the Test design agent already running or waiting for approval for that feature, or every requirement already covered\nWhen the design is approved\nThen no new run starts"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-11-28T00:00:00.000Z"
+      "approvedAt": "2026-11-28T00:00:00.000Z",
+      "design": "compass/design/2026-11-28-design-agent-draws-in-figma.md"
     }
   ],
   "tests": [
