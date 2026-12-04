@@ -57,7 +57,7 @@ test('TC-512 (REQ-112): releases group by day, newest day first; the current one
   assert.match(dayLabel('2026-11-28'), /^Saturday,? 28 November 2026$/);
   const dlg = read('src/components/WhatsNew.tsx');
   assert.match(dlg, /Version you're using/);
-  assert.match(dlg, /r\.version === APP_VERSION && <span className="account-chip success">Current<\/span>/);
+  assert.match(dlg, /r\.version === APP_VERSION && <span className="account-chip tone-success">Current<\/span>/);
   assert.match(dlg, /<span className="account-chip whats-new-tag">\{versionLabel\(r\.version\)\}<\/span>/, 'each release shows its version tag');
 });
 

@@ -6,7 +6,7 @@ import { exitDemo, go } from '../App';
 import { featureStage, stageStatus } from '../progress';
 import { projectKey, signOut, useSession, useWorkspace } from '../firebase';
 import { canOpenConnections } from '../team';
-import { accountCard, accountChips, accountMenu, accountName, featureRows, projectLinks, projectState, settingsLink, signedInCard, teamLink, themeToggle, usersLink, WORKSPACE_LINKS, type NavLink, type Tone } from '../sidebar';
+import { accountCard, accountChipClass, accountChips, accountMenu, accountName, featureRows, projectLinks, projectState, settingsLink, signedInCard, teamLink, themeToggle, usersLink, WORKSPACE_LINKS, type NavLink, type Tone } from '../sidebar';
 import { store, useStore } from '../store';
 import { pickedRoles, ROLE_ORDER, STAGES, toggleRole, type Project, type Role, type Stage } from '../types';
 import { STAGE_INFO } from '../ui';
@@ -98,7 +98,7 @@ export function Sidebar({ parts, p, sync, logo }: Props) {
             <span className="side-meta">
               <span className="side-name">{name}</span>
               {chips.length
-                ? <span className="account-chips">{chips.map((c) => <span key={c.label} className={`account-chip ${c.tone}`}>{c.label}</span>)}</span>
+                ? <span className="account-chips">{chips.map((c) => <span key={c.label} className={accountChipClass(c)}>{c.label}</span>)}</span>
                 : <span className={`side-state ${toneText(account.tone)}`}><span className="status-dot" aria-hidden />{account.state}</span>}
             </span>
             <Icon name="more" size={18} />
