@@ -3,7 +3,7 @@
 // src/sidebar.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { accountCard, accountChipClass, accountChips, accountMenu, accountName, approvalCount, featureRows, projectLinks, projectState, settingsLink, signedInCard, teamLink, themeToggle, WORKSPACE_LINKS } from '../src/sidebar.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -130,9 +130,16 @@ test('TC-510 (REQ-110): the footer is one account card; the account menu lists t
   assert.deepEqual(accountChips({ signedIn: true, roles: [] }).map((c) => c.label), ['Google'], 'signed in without a role on this project');
   assert.deepEqual(accountChips({ signedIn: true, demo: true, superAdmin: true, roles: ['PO'], demoRole: 'BA' }).map((c) => c.label), ['Demo · BA'], 'the demo role replaces the real roles');
   assert.deepEqual(accountChips({ signedIn: false, roles: [] }), [], 'sign-in off: no chips, the role picker shows the role');
+  // Every chip in src/ has a colour class: the shared tone classes or the What's new version tag (#165 review).
+  const tsx = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.tsx')).map((f) => `src/${f}`);
+  for (const f of tsx) {
+    for (const [, cls] of read(f).matchAll(/className="(account-chip(?: [\w-]+)*)"/g)) {
+      assert.ok(/ (tone-[\w-]+|whats-new-tag)\b/.test(cls), `${f}: "${cls}" has no colour class`);
+    }
+  }
   // A chip class styled elsewhere may only set colours: the bare tone class `brand` once picked up the logo's
   // .brand / .sidebar .brand rules (display: flex, padding), so "Super admin" sat lower than "Admin".
-  const rules = [...read('src/index.css').matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+  const rules = [...read('src/index.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
   for (const tone of ['brand', 'success', 'warning', 'neutral']) {
     for (const cls of accountChipClass({ label: 'x', tone }).split(' ').filter((c) => c !== 'account-chip')) {
       const own = new RegExp(`\\.${cls}(?![\\w-])`);
