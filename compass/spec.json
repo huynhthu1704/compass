@@ -4031,7 +4031,7 @@
       "title": "In the demo and with sign-in off, gates follow the picked roles",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given gateState for a demo project, a local project and sign-in off\nWhen the picked roles are [QA], then [PO, BA]\nThen with QA only the tests gate is allowed and the others carry \"Needs the <role> role\"\nAnd with PO and BA the intent and requirements gates are allowed and tests, build and release are not\nAnd no approval record is written and approvedBy keeps today's value"
+      "gherkin": "Given gateState in the demo and with sign-in off (a local project follows the picked roles only with sign-in off; while signed in outside the demo it stays open)\nWhen the picked roles are [QA], then [PO, BA]\nThen with QA only the tests gate is allowed and the others carry \"Needs the <role> role\"\nAnd with PO and BA the intent, requirements, design and release gates are allowed (PO owns release with DM) and tests and build are not\nAnd no approval record is written and approvedBy keeps today's value"
     },
     {
       "id": "TC-535",

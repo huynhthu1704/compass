@@ -381,8 +381,8 @@ test('TC-534 (REQ-123): in the demo and with sign-in off, gates follow the picke
   assert.equal(qa.release.hint, 'Needs the DM or PO role');
   assert.equal(qa.tests.hint, undefined);
   const poba = check(['PO', 'BA']);
-  for (const g of ['intent', 'requirements']) assert.equal(poba[g].allowed, true, g);
-  for (const g of ['tests', 'build', 'release']) assert.equal(poba[g].allowed, g === 'release', g); // PO owns release with DM
+  for (const g of ['intent', 'requirements', 'design', 'release']) assert.equal(poba[g].allowed, true, g); // PO owns design with UX, release with DM
+  for (const g of ['tests', 'build']) assert.equal(poba[g].allowed, false, g);
   assert.equal(gateCheck('tests', 'picked', [], true).allowed, false, 'the super admin bypass needs the team source');
   assert.equal(gateCheck('tests', 'team', [], true).allowed, true);
   assert.equal(gateCheck('tests', 'open', []).allowed, true);
