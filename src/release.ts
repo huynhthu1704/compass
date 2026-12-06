@@ -24,7 +24,7 @@ export interface ReleaseData {
   since?: string;                    // the last published release
   recordsFailed?: boolean;           // the Firebase records could not be read: "Merged by" unknown
   head?: string;                     // the default branch's commit when the list was read: the tag goes there
-  cut?: boolean;                     // more than 1000 closed pull requests: the list may be incomplete
+  cut?: boolean;                     // more than 1000 closed pull requests or commits: the list may be incomplete
 }
 
 const needToken = (p: Project) => { const t = tokenFor(p); if (!t) throw new Error(missingToken(p) || 'Connect GitHub on Connections to release this project.'); return t; };
@@ -41,22 +41,26 @@ export async function loadRelease(p: Project): Promise<ReleaseData> {
   }
   const t = needToken(p), repo = p.repo;
   const team = myRoles(p).source === 'team';
-  // The head is read first: everything merged up to it is listed, and the tag is created exactly there.
+  // The release is the commits from the last release's tag up to the head read here: the tag goes exactly at that head,
+  // and the list holds exactly the pull requests merged in those commits. One merged later is listed next time.
   const head = await github.branchHead(t, repo, repo.defaultBranch);
   const releases = await github.releases(t, repo);
   const last = lastPublished(releases);
+  const range = last ? await github.compare(t, repo, last.tag, head) : null;
   const [closed, openPRs, evidence] = await Promise.all([
-    github.closedPRs(t, repo, repo.defaultBranch, last?.at), github.listPRs(t, repo, 'open'),
+    github.closedPRs(t, repo, repo.defaultBranch, range?.baseDate), github.listPRs(t, repo, 'open'),
     team ? loadApprovalEvidence(projectKey(repo)).catch(() => null) : Promise.resolve(undefined),
   ]);
+  // The first release has no tag to start from: everything merged, except commits pushed after `head` (read after the list).
+  const later = range ? null : await github.compare(t, repo, head, repo.defaultBranch);
   const tag = nextVersion(releases.filter((r) => !r.draft).map((r) => r.tag_name));
   const draft = releases.find((r) => r.draft && r.tag_name === tag);
-  // Merged in Compass on this browser (sign-in off: no records). `r.merged` is set only by mergeRun, never for a pull
-  // request merged on GitHub.
-  const mergedHere = evidence ? [] : p.runs.filter((r) => r.merged && r.prNumber).map((r) => r.prNumber!);
+  // Merged in Compass on this browser (sign-in off: no records): mergeRun logs "Squash-merged #n". Older runs could hold a
+  // `merged` noticed on GitHub, without that step (before REQ-126); they read "Merged on GitHub".
+  const mergedHere = evidence ? [] : p.runs.filter((r) => r.merged && r.prNumber && r.steps.some((s) => s.title.startsWith('Squash-merged #'))).map((r) => r.prNumber!);
   return {
-    live: true, tag, since: last?.at, head, ...(closed.cut ? { cut: true } : {}),
-    rows: releaseRows(closed.prs, evidence?.records || [], last?.at ?? null, repo.defaultBranch, mergedHere),
+    live: true, tag, since: last?.at, head, ...(closed.cut || range?.cut ? { cut: true } : {}),
+    rows: releaseRows(closed.prs, evidence?.records || [], range ? { in: range.shas } : { out: later!.shas }, repo.defaultBranch, mergedHere),
     open: notMergedYet(openPRs).map((n) => `#${n}`),
     ...(draft ? { draft: { id: draft.id, body: draft.body || '' } } : {}),
     ...(evidence === null ? { recordsFailed: true } : {}),
@@ -70,7 +74,9 @@ export async function saveNotes(p: Project, data: ReleaseData, body: string): Pr
   if (!ok.allowed) throw new Error(ok.hint);
   if (!data.live) return undefined;
   const t = needToken(p), repo = p.repo!;
-  const rel = data.draft ? await github.updateRelease(t, repo, data.draft.id, { body }) : await github.createRelease(t, repo, data.tag, data.tag, body, true, data.head);
+  // Someone else may have saved the first draft since this page loaded: update theirs rather than add a second one.
+  const id = data.draft?.id ?? (await github.releases(t, repo)).find((r) => r.draft && r.tag_name === data.tag)?.id;
+  const rel = id ? await github.updateRelease(t, repo, id, { body }) : await github.createRelease(t, repo, data.tag, data.tag, body, true, data.head);
   return { id: rel.id, body };
 }
 

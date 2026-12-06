@@ -71,7 +71,7 @@ export function ReleasePage({ p }: { p: Project }) {
         {!data && !err && <div className="body-sm t-tertiary">Loading the merged pull requests…</div>}
         {data && !data.live && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the list, the notes and the release are simulated from this browser's data.</div>}
         {data?.recordsFailed && <div className="body-sm t-danger">The approval records could not be read: who merged each change is not shown.</div>}
-        {data?.cut && <div className="body-sm t-danger">More than 1000 closed pull requests since the last release: the list may be incomplete.</div>}
+        {data?.cut && <div className="body-sm t-danger">More than 1000 pull requests or commits since the last release: the list may be incomplete.</div>}
         {nothing && <div className="body-sm t-tertiary">{NOTHING_TO_RELEASE}</div>}
         {data?.rows.map((r) => (
           <div key={r.number + r.title} className="option row gap-sm wrap" style={{ padding: 10 }}>

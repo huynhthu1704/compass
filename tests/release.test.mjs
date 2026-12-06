@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { branchIds, canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
 import { isOverride } from '../src/team.ts';
 
-const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, head: { ref }, base: { ref: base } });
+const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, merge_commit_sha: merged_at && `sha${number}`, head: { ref }, base: { ref: base } });
 const rec = (gate, email, role, items) => ({ gate, email, role, items });
 
 test('TC-543 (REQ-126 AC1, REQ-124 AC3, REQ-125 AC5): merged since the last release, with who merged and Self-reviewed', () => {
@@ -35,12 +35,12 @@ test('TC-543 (REQ-126 AC1, REQ-124 AC3, REQ-125 AC5): merged since the last rele
 
   const prs = [pr(1, '2026-12-03T10:00:00Z'), pr(2, '2026-12-04T10:00:00Z'), pr(3, '2026-12-05T10:00:00Z', 'feature/x'),
     pr(4, null), pr(5, '2026-11-20T10:00:00Z'), pr(6, '2026-12-05T11:00:00Z', 'compass/x', 'develop'), pr(7, '2026-12-02T10:00:00Z')];
-  const rows = releaseRows(prs, records, '2026-12-01T10:00:00Z', 'main', [7]);
+  const rows = releaseRows(prs, records, { in: ['sha1', 'sha2', 'sha3', 'sha6', 'sha7'] }, 'main', [7]);
   assert.deepEqual(rows.map((r) => r.number), [3, 2, 1, 7], 'merged into main since the last release, newest first; closed unmerged and older ones left out');
   assert.deepEqual(rows.map(mergedLabel), ['Merged on GitHub', 'Merged by boss@example.com (super admin)', 'Merged by dev@example.com (Dev)', 'Merged in Compass']);
   assert.deepEqual(rows.map((r) => r.self), [false, false, true, false]);
-  assert.equal(releaseRows(prs, [], null, 'main').length, 5, 'no release yet: everything merged into main');
-  assert.equal(releaseRows([], records, null, 'main').length, 0);
+  assert.equal(releaseRows(prs, [], {}, 'main').length, 5, 'no release yet: everything merged into main');
+  assert.equal(releaseRows([], records, {}, 'main').length, 0);
 });
 
 test('TC-543 (REQ-126 AC2, AC3, AC5): open Compass pull requests, who edits the notes, nothing to release', () => {
@@ -74,9 +74,13 @@ test('TC-543 (REQ-124 AC3, REQ-125 AC5, REQ-126 AC1/AC4): self-review per run, G
   const legacy = [rec('build', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b']), rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'PR#3'])];
   assert.equal(mergeInfo(3, legacy).self, false, 'a named build record is never matched by items alone');
   assert.equal(mergeInfo(3, [rec('build', 'bob@example.com', 'Dev', ['REQ-001']), legacy[1]]).self, true, 'legacy records still match');
+  // A run build-approved before runs were named, reviewed after: no build record names RUN#c, so the items rule decides.
+  const inFlight = [rec('build', 'bob@example.com', 'Dev', ['REQ-001']), rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#c', 'PR#5'])];
+  assert.equal(mergeInfo(5, inFlight).self, true, 'a pull request open when runs got named is still Self-reviewed');
+  assert.equal(mergeInfo(5, [rec('build', 'ann@example.com', 'Dev', ['REQ-001']), inFlight[1]]).self, false);
 
   // A pull request merged on GitHub is never "Merged in Compass", even when the run exists here (REQ-125 AC5).
-  const rows = releaseRows([pr(4, '2026-12-05T10:00:00Z', 'compass/f-002-req-004-req-005-share')], [], null, 'main', []);
+  const rows = releaseRows([pr(4, '2026-12-05T10:00:00Z', 'compass/f-002-req-004-req-005-share')], [], {}, 'main', []);
   assert.equal(mergedLabel(rows[0]), 'Merged on GitHub');
   assert.equal(rows[0].ids, 'F-002 · REQ-004, REQ-005');
   assert.equal(branchIds('feature/x'), '');
@@ -84,4 +88,15 @@ test('TC-543 (REQ-124 AC3, REQ-125 AC5, REQ-126 AC1/AC4): self-review per run, G
 
   // The publisher's audit line replaces any typed into the shared draft.
   assert.equal(stripAudit('## v1\n\n- A (#1)\nMade in Compass by eve@example.com (PO)\n'), '## v1\n\n- A (#1)');
+});
+
+test('TC-543 (REQ-126 AC1, AC4): a release holds commits, not times — a merge after the page was read is listed next time', () => {
+  // The DM reads the page at head H1 (#1, #2 merged). #7 is merged before the DM clicks Release: the tag goes at H1.
+  const prs = [pr(1, '2026-12-05T09:00:00Z'), pr(2, '2026-12-05T09:30:00Z'), pr(7, '2026-12-05T10:05:00Z')];
+  const first = releaseRows(prs, [], { out: ['sha7'] }, 'main');
+  assert.deepEqual(first.map((r) => r.number), [2, 1], 'first release: commits pushed after the head are left out');
+  // The next release compares the v0.1.0 tag (H1) with the new head: #7 is listed, though merged before v0.1.0 was published.
+  const next = releaseRows(prs, [], { in: ['sha7'] }, 'main');
+  assert.deepEqual(next.map((r) => r.number), [7]);
+  assert.deepEqual(releaseRows([{ ...pr(8, '2026-12-05T11:00:00Z'), merge_commit_sha: null }], [], { in: ['sha8'] }, 'main'), [], 'no merge commit: not in the range');
 });

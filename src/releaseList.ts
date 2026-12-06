@@ -22,7 +22,7 @@ export function branchIds(ref: string): string {
  *  (anyone who edits the shared draft could end it with another person's name). */
 export const stripAudit = (notes: string) => notes.split('\n').filter((l) => !l.startsWith('Made in Compass by ')).join('\n').trimEnd();
 
-export interface PullLite { number: number; title: string; html_url: string; merged_at: string | null; head: { ref: string }; base?: { ref: string } }
+export interface PullLite { number: number; title: string; html_url: string; merged_at: string | null; merge_commit_sha?: string | null; head: { ref: string }; base?: { ref: string } }
 export interface RecordLite { items: string[]; gate: string; email: string; role: string }
 export interface ReleaseRow { number: number; title: string; url: string; mergedAt: string; by?: string; inCompass: boolean; self: boolean; ids?: string }
 
@@ -42,19 +42,26 @@ export function mergeInfo(n: number, records: RecordLite[]): { by?: string; self
   const same = (a: string, b: string) => normalizeEmail(a) === normalizeEmail(b);
   const self = reviews.some((rev) => {
     const run = rev.items.find((x) => x.startsWith('RUN#'));
-    if (run) return records.some((b) => b.gate === 'build' && b.items.includes(run) && same(b.email, rev.email));
-    const items = rev.items.filter((x) => x !== item);
+    // A build record that names the run decides. A run build-approved before runs were named has none: the items rule.
+    if (run && records.some((b) => b.gate === 'build' && b.items.includes(run))) return records.some((b) => b.gate === 'build' && b.items.includes(run) && same(b.email, rev.email));
+    const items = rev.items.filter((x) => x !== item && x !== run);
     return records.some((b) => b.gate === 'build' && !b.items.some((x) => x.startsWith('RUN#')) && same(b.email, rev.email) && b.items.length > 0 && b.items.every((x) => items.includes(x)));
   });
   return { ...(merge ? { by: `${merge.email} (${merge.role})` } : {}), self };
 }
 
-/** REQ-126 AC1: the pull requests merged into `base` since the last published release, newest first, each with
- *  "Merged by <email> (<role>)" from a merge record, else "Merged in Compass" when this browser merged it (sign-in off:
- *  no records), else "Merged on GitHub" (REQ-125 AC5). */
-export function releaseRows(prs: PullLite[], records: RecordLite[], since: string | null, base: string, mergedHere: number[] = []): ReleaseRow[] {
+/** Which merges a release holds, by commit, never by time: a pull request merged after the page was read is in neither
+ *  this tag nor this list, and is listed next time. `in`: the commits from the last release's tag to the head that is
+ *  tagged. `out`: the commits after that head (the first release, which has no tag to start from). */
+export interface ReleaseRange { in?: string[]; out?: string[] }
+
+/** REQ-126 AC1: the pull requests merged into `base` in `range`, newest first, each with "Merged by <email> (<role>)"
+ *  from a merge record, else "Merged in Compass" when this browser merged it (sign-in off: no records), else "Merged on
+ *  GitHub" (REQ-125 AC5). */
+export function releaseRows(prs: PullLite[], records: RecordLite[], range: ReleaseRange, base: string, mergedHere: number[] = []): ReleaseRow[] {
+  const inside = (sha?: string | null) => (range.in ? !!sha && range.in.includes(sha) : !(sha && range.out?.includes(sha)));
   return prs
-    .filter((p) => p.merged_at && (!p.base || p.base.ref === base) && (!since || p.merged_at > since))
+    .filter((p) => p.merged_at && (!p.base || p.base.ref === base) && inside(p.merge_commit_sha))
     .sort((a, b) => b.merged_at!.localeCompare(a.merged_at!))
     .map((p) => {
       const m = mergeInfo(p.number, records), ids = branchIds(p.head.ref);

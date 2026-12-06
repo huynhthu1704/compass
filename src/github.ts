@@ -160,7 +160,7 @@ export const github = {
   /** Closed pull requests into `base`, most recently updated first, until one was last updated before `since` (a pull
    *  request merged after `since` was updated after it too). At most 10 pages; `cut` when more were left. */
   async closedPRs(t: string, r: RepoRef, base: string, since?: string) {
-    type PR = { number: number; title: string; html_url: string; merged_at: string | null; updated_at: string; head: { ref: string }; base: { ref: string } };
+    type PR = { number: number; title: string; html_url: string; merged_at: string | null; merge_commit_sha: string | null; updated_at: string; head: { ref: string }; base: { ref: string } };
     const out: PR[] = [];
     for (let page = 1; page <= 10; page++) {
       const batch = await gh<PR[]>(t, `${rp(r)}/pulls?state=closed&base=${encodeURIComponent(base)}&sort=updated&direction=desc&per_page=100&page=${page}`);
@@ -170,6 +170,19 @@ export const github = {
     return { prs: out, cut: true };
   },
   /** The commit at the head of a branch: the release is tagged there, so the tag holds exactly what was listed. */
+  /** The commits after `base` up to `head` (both refs or SHAs), with the date of `base`'s commit. At most 10 pages. */
+  async compare(t: string, r: RepoRef, base: string, head: string) {
+    type C = { total_commits: number; base_commit: { commit: { committer: { date: string } } }; commits: { sha: string }[] };
+    const shas: string[] = [];
+    let baseDate = '', total = 0;
+    for (let page = 1; page <= 10; page++) {
+      const c = await gh<C>(t, `${rp(r)}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}?per_page=100&page=${page}`);
+      baseDate = c.base_commit.commit.committer.date; total = c.total_commits;
+      shas.push(...c.commits.map((x) => x.sha));
+      if (shas.length >= total || !c.commits.length) break;
+    }
+    return { shas, baseDate, cut: shas.length < total };
+  },
   branchHead: (t: string, r: RepoRef, branch: string) => gh<{ object: { sha: string } }>(t, `${rp(r)}/git/ref/heads/${encodeURIComponent(branch)}`).then((x) => x.object.sha),
 
   async enablePages(t: string, r: RepoRef) {
