@@ -105,6 +105,70 @@ export function gateCheck(gate: Gate, source: GateSource, roles: TeamRole[], sup
 /** REQ-129: an approval a super admin gave without a role that owns the gate (approvalBy signs it "(super admin)"). */
 export const isOverride = (approvedBy?: string): boolean => !!approvedBy && /\(super admin\)$/.test(approvedBy.trim());
 
+/** How an approval is kept (REQ-037, REQ-123 AC3): a Firestore record on a team project, nothing in the demo, with sign-in
+ *  off or on a local project, and refused when the roles do not own the gate. */
+export const approvalPath = (source: GateSource, allowed: boolean): 'record' | 'none' | 'refuse' => (!allowed ? 'refuse' : source === 'team' ? 'record' : 'none');
+
+// ---- Code review and merge (REQ-124, REQ-125; ADR-029) ------------------------------------------------------------
+
+export type ReviewVerdict = 'approve' | 'changes' | 'stale' | 'missing';
+
+/** A comment that looks like an independent review (compass/REVIEW.md); who wrote it is checked separately. */
+export const isReviewComment = (body?: string | null) => (body || '').trimStart().startsWith('## Independent review');
+
+/** Write access from GitHub's collaborator permission (GET /repos/{o}/{r}/collaborators/{login}/permission): the legacy
+ *  `permission` admin/write, or the role admin/maintain/write. Read, triage and none do not count. */
+export const canWriteRepo = (x: { permission?: string; role_name?: string } | null | undefined): boolean =>
+  !!x && (['admin', 'write'].includes(x.permission || '') || ['admin', 'maintain', 'write'].includes(x.role_name || ''));
+
+/** The latest "## Independent review" comment on a pull request whose author has write access to the repository (`write`,
+ *  checked against GitHub by the caller; anyone can comment on a public repository, and an organisation member or an
+ *  outside collaborator may only read). An APPROVE covers only the commit it names, so an APPROVE for another commit
+ *  than the PR head, or naming none, is "stale". */
+export function independentReview(comments: { body?: string | null; write?: boolean }[], headSha?: string): { verdict: ReviewVerdict; body?: string } {
+  const c = [...comments].reverse().find((x) => x.write === true && isReviewComment(x.body));
+  if (!c) return { verdict: 'missing' };
+  const body = c.body!.trim();
+  const v = body.match(/Verdict:\s*\**\s*(APPROVE|CHANGES NEEDED)/i)?.[1]?.toUpperCase();
+  if (v !== 'APPROVE') return { verdict: v ? 'changes' : 'missing', body };
+  const sha = body.match(/Reviewed commit:\s*`?([0-9a-f]{7,40})/i)?.[1]?.toLowerCase();
+  return { verdict: headSha && (!sha || !headSha.toLowerCase().startsWith(sha)) ? 'stale' : 'approve', body };
+}
+
+export type CiState = 'green' | 'running' | 'failed';
+/** A pull request's checks: failed when one did not pass, running while one is not finished, else green (as Release;
+ *  a repository without checks counts as green). */
+export function ciState(checks: { status: string; conclusion: string | null }[]): CiState {
+  if (checks.some((c) => c.conclusion && !['success', 'skipped', 'neutral'].includes(c.conclusion))) return 'failed';
+  return checks.some((c) => c.status !== 'completed') ? 'running' : 'green';
+}
+
+type Btn = { enabled: boolean; hint?: string };
+const REVIEW_HINT: Record<Exclude<ReviewVerdict, 'approve'>, string> = {
+  changes: 'The independent review asks for changes',
+  stale: 'The independent review is for an older commit',
+  missing: 'Waiting for the independent review',
+};
+/** "Approve code review" (REQ-124 AC1, AC2): the role first, then the independent review of the PR head. */
+export function codeReviewButton(x: { gate: { allowed: boolean; hint?: string }; verdict: ReviewVerdict }): Btn {
+  if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
+  return x.verdict === 'approve' ? { enabled: true } : { enabled: false, hint: REVIEW_HINT[x.verdict] };
+}
+/** "Merge" (REQ-125 AC2, AC3): the role first, then a code review approved for the current head, then the independent
+ *  review still saying APPROVE for that head (a later review can ask for changes), then green CI. */
+export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; reviewApproved: boolean; verdict: ReviewVerdict; ci: CiState }): Btn {
+  if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
+  if (!x.reviewApproved) return { enabled: false, hint: 'Needs an approved code review' };
+  if (x.verdict !== 'approve') return { enabled: false, hint: REVIEW_HINT[x.verdict] };
+  return x.ci === 'green' ? { enabled: true } : { enabled: false, hint: 'Waiting for green CI' };
+}
+/** The code review approval still covers the pull request: it names the current head. With no head (demo, local
+ *  project) any approval counts. */
+export const reviewCovers = (review: { sha?: string } | undefined, headSha?: string): boolean => !!review && (!headSha || review.sha === headSha);
+/** REQ-124 AC3/AC4: the Dev who started the build approved its code review — the same email on both Firebase records.
+ *  No email (demo, sign-in off) → never self-reviewed. */
+export const selfReviewed = (buildEmail?: string, reviewEmail?: string): boolean => !!buildEmail && !!reviewEmail && normalizeEmail(buildEmail) === normalizeEmail(reviewEmail);
+
 /** approvedBy text for an approval (REQ-036): "<email> (<role>)", naming the person's role that owns the gate.
  *  Returns null when the person may not pass the gate, so no misleading audit entry can be written. */
 export function approvedBy(email: string, roles: TeamRole[], gate: Gate, superAdmin = false): string | null {

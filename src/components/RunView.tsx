@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { canApprove, ideaLabel, makeQuote, reqText, screenText, selectionSource, testText, versionItems, type SelectionEnd } from '../conversation';
 import { replyingNow } from '../followUp';
-import { agent, approveRun, rejectRun } from '../harness';
+import { agent, approveRun, patchRun, rejectRun } from '../harness';
+import { approveCodeReview, canReviewHere, mergeRun, reviewStatus, type ReviewStatus } from '../reviewMerge';
+import { useSession } from '../firebase';
 import { blocked, pct } from '../guardrails';
 import { traceOpen, traceSummary, traceToggleLabel } from '../trace';
-import { store, uid, useStore } from '../store';
+import { now, store, uid, useStore } from '../store';
 import { missingToken, tokenFor } from '../token';
 import { useGate } from '../approvals';
-import { gateForAgent } from '../team';
+import { codeReviewButton, gateForAgent, mergeButton, normalizeEmail, reviewCovers } from '../team';
 import type { Project, Run, StepKind } from '../types';
-import { ago, Badge, Button, Diff, useAction } from '../ui';
+import { ago, Badge, Button, Diff, Markdown, OverrideBadge, SelfReviewedBadge, useAction } from '../ui';
 import { AskBox, CompareView, ConversationThread, QuotePill, ReplyCard, VersionPicker, type Card } from './RunConversation';
 
 const ICON: Record<StepKind, [string, string]> = { plan: ['◎', ''], retrieve: ['R', 'tool'], tool_call: ['ƒ', 'tool'], tool_result: ['↩', 'tool'], model: ['✦', 'model'], guardrail: ['G', ''], eval: ['E', 'model'], approval: ['✋', 'wait'], github: ['⎇', 'ok'], error: ['!', 'bad'] };
@@ -103,7 +105,7 @@ export function RunView({ p, r, compact }: { p: Project; r: Run; compact?: boole
   return (
     <div className="stack gap-lg">
       <div className="row gap-sm wrap">
-        <Badge tone={STATUS_TONE[r.status]}>{r.status.replace('-', ' ')}</Badge>
+        <Badge tone={STATUS_TONE[r.status]}>{r.status.replace('-', ' ')}</Badge><OverrideBadge by={r.approval?.by} />
         <span className="h4">{a.name}</span>
         <span className="body-sm t-tertiary">· {r.goal}</span>
         <span className="grow" />
@@ -239,11 +241,79 @@ export function RunView({ p, r, compact }: { p: Project; r: Run; compact?: boole
               </div>
             </section>
           )}
-          {r.status === 'approved' && r.agent === 'coder' && <div className="panel body-sm">Approved{r.prNumber ? ` — PR #${r.prNumber}` : ''}. Ship it from the <strong>Release</strong> stage once CI is green.</div>}
+          {canReviewHere(p, r) ? <ReviewMergeCard p={p} r={r} />
+            : r.status === 'approved' && r.agent === 'coder' && <div className="panel body-sm">Approved{r.prNumber ? ` — PR #${r.prNumber}` : ''}. Ship it from the <strong>Release</strong> stage once CI is green.</div>}
         </div>
       </div>
       {pop && <button type="button" className="quote-pop" style={{ left: pop.x, top: pop.y }} onMouseDown={(e) => e.preventDefault()} onClick={() => { addQuote(pop.source, pop.text); window.getSelection()?.removeAllRanges(); setPop(null); }}>❝ Quote</button>}
       {!compact && <div><Button variant="ghost" size="sm" onClick={() => store.update(p.id, (x) => ({ ...x, runs: x.runs.filter((y) => y.id !== r.id) }))}>Delete this run</Button></div>}
     </div>
+  );
+}
+
+const VERDICT: Record<ReviewStatus['verdict'], [string, 'success' | 'danger' | 'warning' | 'neutral']> = {
+  approve: ['APPROVE', 'success'], changes: ['CHANGES NEEDED', 'danger'], stale: ['APPROVE for an older commit', 'warning'], missing: ['No review yet', 'neutral'],
+};
+const CI: Record<ReviewStatus['ci'], [string, 'success' | 'danger' | 'info']> = { green: ['CI green', 'success'], running: ['CI running', 'info'], failed: ['CI failed', 'danger'] };
+
+/** F-015 REQ-124, REQ-125 (SCR-12): a Dev approves the code review once the independent review says APPROVE for the PR
+ *  head, then merges once CI is green. Every disabled button says why (aria-describedby). */
+function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
+  const { busy, run } = useAction();
+  const session = useSession();
+  const reviewGate = useGate(p, 'review'), mergeGate = useGate(p, 'merge');
+  const [st, setSt] = useState<ReviewStatus | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const token = tokenFor(p);
+  useEffect(() => {
+    let live = true;
+    setErr(null); setSt(null); // never show another run's (or a stale) verdict while loading
+    reviewStatus(p, r).then((s) => {
+      if (!live) return;
+      setSt(s);
+      // Merged directly on GitHub (not by a release): remember it, so Release shows "Merged on GitHub" (REQ-125 AC5).
+      if (s.live && s.merged && !r.merged && r.status !== 'done') patchRun(p.id, r.id, (x) => ({ ...x, merged: { at: now() } }));
+    }).catch((e) => live && setErr((e as Error).message));
+    return () => { live = false; };
+  }, [p.id, r.id, r.prNumber, r.status, r.review?.at, r.merged?.at, token, session.status, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (fn: () => Promise<string>) => run(async () => { const m = await fn(); setTick((n) => n + 1); return m; });
+  const covers = !!st && reviewCovers(r.review, st.headSha);
+  const reviewBtn = codeReviewButton({ gate: reviewGate, verdict: st?.verdict ?? 'missing' });
+  const mergeBtn = mergeButton({ gate: mergeGate, reviewApproved: covers, verdict: st?.verdict ?? 'missing', ci: st?.ci ?? 'running' });
+  const mergedElsewhere = !r.merged && !!st?.merged; // released, or merged directly on GitHub: no buttons (REQ-125 AC5)
+  const willSelfReview = !!r.approval?.email && !!session.email && normalizeEmail(r.approval.email) === normalizeEmail(session.email);
+  const hid = `review-hint-${r.id}`, mid = `merge-hint-${r.id}`;
+  return (
+    <section className="card stack gap-md" aria-label="Code review and merge">
+      <div className="row gap-sm wrap"><div className="h4 grow">Code review &amp; merge{r.prNumber ? ` · PR #${r.prNumber}` : ''}</div>
+        {st && <Badge tone={VERDICT[st.verdict][1]}>{VERDICT[st.verdict][0]}</Badge>}
+        {st?.live && <Badge tone={CI[st.ci][1]}>{CI[st.ci][0]}</Badge>}
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setTick((n) => n + 1)}>Refresh</Button></div>
+      {err && <div className="body-sm t-danger">{err}</div>}
+      {!st && !err && <div className="body-sm t-tertiary">Loading the pull request, its checks and the independent review…</div>}
+      {st && !st.live && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the run's scorecard stands in for the independent review, and the merge is simulated.</div>}
+      {st?.body && <details><summary className="body-sm">Independent review (compass/REVIEW.md)</summary><Markdown text={st.body} /></details>}
+
+      <div className="stack gap-xs">
+        {r.review ? <div className="row gap-sm wrap body-sm"><span>Code review approved{r.review.by ? ` by ${r.review.by}` : ''} · {ago(r.review.at)}</span><OverrideBadge by={r.review.by} /><SelfReviewedBadge self={r.review.self} />
+          {st && !covers && <span className="t-danger">New commits since this approval — approve the code review again.</span>}</div> : null}
+        {(!r.review || (st && !covers)) && !r.merged && !mergedElsewhere && <div className="row gap-sm wrap">
+          {st && !reviewBtn.enabled && reviewBtn.hint && <span id={hid} className="body-sm t-tertiary">{reviewBtn.hint}</span>}
+          {reviewBtn.enabled && willSelfReview && <span className="body-sm t-tertiary">You started this build: it will be marked Self-reviewed.</span>}
+          <Button variant="accent" disabled={busy || !st || !reviewBtn.enabled} aria-describedby={reviewBtn.enabled ? undefined : hid} onClick={() => act(() => approveCodeReview(p.id, r.id))}>Approve code review</Button>
+        </div>}
+      </div>
+
+      <div className="stack gap-xs">
+        {r.merged ? <div className="row gap-sm wrap body-sm"><Badge tone="success">Merged</Badge><span>{r.merged.simulated ? 'Simulated' : r.merged.by ? `by ${r.merged.by}` : 'on GitHub'} · {ago(r.merged.at)}</span><OverrideBadge by={r.merged.by} /><SelfReviewedBadge self={r.review?.self} /></div>
+          : mergedElsewhere ? <div className="row gap-sm wrap body-sm"><Badge tone="success">Merged</Badge><span>{r.status === 'done' ? 'with a release' : 'on GitHub'}</span></div>
+          : <div className="row gap-sm wrap">
+            {st && !mergeBtn.enabled && mergeBtn.hint && <span id={mid} className="body-sm t-tertiary">{mergeBtn.hint}</span>}
+            <Button variant="accent" disabled={busy || !st || !mergeBtn.enabled} aria-describedby={mergeBtn.enabled ? undefined : mid} onClick={() => confirm(`Merge ${r.prNumber ? `#${r.prNumber}` : 'this change'}? ${st?.live ? 'It is squash-merged and goes live on GitHub Pages.' : 'The merge is simulated.'}`) && act(() => mergeRun(p.id, r.id))}>Merge</Button>
+            <span className="body-sm t-tertiary">{st?.live ? 'Squash-merges the pull request; the merge goes live on GitHub Pages.' : 'Marks its requirements Done.'}</span>
+          </div>}
+      </div>
+    </section>
   );
 }
