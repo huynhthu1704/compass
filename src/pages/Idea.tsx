@@ -24,7 +24,7 @@ export function IdeaPage({ p, fid }: { p: Project; fid: string }) {
   return (
     <div className="stack gap-xl">
       <PageHead over={`${f.id} ${f.name} · Stage 1 · Idea · owner: Product Owner`} title="Idea" sub={`An outcome-focused brief for this feature. Saved to compass/spec.json and compass/features/${f.id}.md.`} />
-      {isOverride(i.approvedBy) && <div><OverrideBadge by={i.approvedBy} /></div>}
+      {isOverride(i.approvedBy) && <div className="row gap-sm"><span className="body-sm t-tertiary">Intent approved by {i.approvedBy}</span><OverrideBadge by={i.approvedBy} /></div>}
       {unconfirmed.some((u) => u.item === f.id && u.gate === 'intent') && <div><Badge tone="danger" title="No Firebase record confirms this approval">Unconfirmed — claims {i.approvedBy || 'no approver'}</Badge></div>}
       <AgentBox p={p} agentId="ideation" featureId={fid} cta="Revise into business intent" defaultGoal={i.need || i.intent} placeholder="Business need — what you need, in your own words (Vietnamese or English)" hint="The agent revises your business need into a business intent (who, what changes) and what will be true when it is done, finds users, scope and risks, and proposes a brief. Approving it starts the Requirements agent automatically.">
         <IdeaAttachments p={p} fid={fid} />
