@@ -21,6 +21,13 @@ GitHub, moved here because build 3b was at the 12-file limit.
 - compass/spec.json — the TC-542 and TC-543 scenarios
 - compass/plans/F-015-review-release-followups.md — this plan
 
+## Steps
+1. Code review and merge: the closed state and the ignored count in team.ts and reviewMerge.ts, then the run card.
+2. Release: the record time, `lastPublished` by version, `releaseAction`, `notesToPublish`, `releaseHistory`; then
+   release.ts and the page.
+3. TC-542 and TC-543 tests and scenarios.
+4. `npm test`, `node compass/check-spec.mjs`, `node compass/check-guardrails.mjs origin/main`, tsc, `npm run build`; the demo.
+
 ## Risks
 - **"Merged by"** is the latest merge record. A record is written before the merge, so a refused attempt followed by a
   merge on GitHub still names the person whose attempt failed. That limit is stated in the code.
