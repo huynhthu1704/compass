@@ -2430,7 +2430,7 @@
       "featureId": "F-015",
       "title": "A developer approves the code review of each pull request; a self-review is marked",
       "priority": "Must",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a developer, I want to approve the code review of a pull request after reading the independent review, so that no change goes live without a developer having checked it.",
       "ac": [
@@ -2448,7 +2448,7 @@
       "featureId": "F-015",
       "title": "A developer merges a reviewed pull request whose CI is green, and the merge goes live",
       "priority": "Must",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a developer, I want to merge a pull request once its code review is approved and CI is green, so that the change goes live without waiting for a release.",
       "ac": [
@@ -4106,6 +4106,17 @@
       "type": "Manual",
       "status": "Not run",
       "gherkin": "Given a live project with a BA, a UX, an Ops and a DM on the team\nWhen each opens the Feature board, a feature page and Project settings\nThen the BA can add a feature but not archive or delete it; the DM can archive but not delete; the UX can save the Figma and Miro links and the BA, Ops and DM see them read-only; the Ops sees \"Ask a super admin to switch on GitHub Pages\" on Release\nAnd every disabled button shows its hint, on a phone and in the dark theme"
+    },
+    {
+      "id": "TC-542",
+      "reqIds": [
+        "REQ-124",
+        "REQ-125"
+      ],
+      "title": "Code review and merge buttons follow the role, the independent review and CI",
+      "type": "Automated",
+      "status": "Not run",
+      "gherkin": "Given the code review and merge helpers in src/team.ts\nWhen the latest \"## Independent review\" comment says APPROVE for the PR head, CHANGES NEEDED, APPROVE for an older commit, or is missing\nThen \"Approve code review\" is enabled only for APPROVE on the head, otherwise disabled with \"The independent review asks for changes\", \"The independent review is for an older commit\" or \"Waiting for the independent review\"\nAnd without the Dev role both buttons say \"Needs the Dev role\" first\nAnd \"Merge\" says \"Needs an approved code review\" until the review is approved for the current head, then \"Waiting for green CI\" while a check runs or fails, and is enabled once every check passed\nAnd in the demo or sign-in off an approval writes no record, and a role that does not own the gate is refused"
     }
   ],
   "decisions": [
