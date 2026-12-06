@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { canApprove, ideaLabel, makeQuote, reqText, screenText, selectionSource, testText, versionItems, type SelectionEnd } from '../conversation';
 import { replyingNow } from '../followUp';
-import { agent, approveRun, patchRun, rejectRun } from '../harness';
+import { agent, approveRun, rejectRun } from '../harness';
 import { approveCodeReview, canReviewHere, mergeRun, reviewStatus, type ReviewStatus } from '../reviewMerge';
 import { useSession } from '../firebase';
 import { blocked, pct } from '../guardrails';
 import { traceOpen, traceSummary, traceToggleLabel } from '../trace';
-import { now, store, uid, useStore } from '../store';
+import { store, uid, useStore } from '../store';
 import { missingToken, tokenFor } from '../token';
 import { useGate } from '../approvals';
 import { codeReviewButton, gateForAgent, mergeButton, normalizeEmail, reviewCovers } from '../team';
@@ -269,12 +269,9 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
   useEffect(() => {
     let live = true;
     setErr(null); setSt(null); // never show another run's (or a stale) verdict while loading
-    reviewStatus(p, r).then((s) => {
-      if (!live) return;
-      setSt(s);
-      // Merged directly on GitHub (not by a release): remember it, so Release shows "Merged on GitHub" (REQ-125 AC5).
-      if (s.live && s.merged && !r.merged && r.status !== 'done') patchRun(p.id, r.id, (x) => ({ ...x, merged: { at: now() } }));
-    }).catch((e) => live && setErr((e as Error).message));
+    // A pull request merged directly on GitHub is not stored on the run: Release reads it from GitHub ("Merged on GitHub",
+    // REQ-125 AC5), and `r.merged` stays limited to merges made in Compass.
+    reviewStatus(p, r).then((s) => live && setSt(s)).catch((e) => live && setErr((e as Error).message));
     return () => { live = false; };
   }, [p.id, r.id, r.prNumber, r.status, r.review?.at, r.merged?.at, token, session.status, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = (fn: () => Promise<string>) => run(async () => { const m = await fn(); setTick((n) => n + 1); return m; });

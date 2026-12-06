@@ -71,11 +71,12 @@ export function ReleasePage({ p }: { p: Project }) {
         {!data && !err && <div className="body-sm t-tertiary">Loading the merged pull requests…</div>}
         {data && !data.live && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the list, the notes and the release are simulated from this browser's data.</div>}
         {data?.recordsFailed && <div className="body-sm t-danger">The approval records could not be read: who merged each change is not shown.</div>}
+        {data?.cut && <div className="body-sm t-danger">More than 1000 closed pull requests since the last release: the list may be incomplete.</div>}
         {nothing && <div className="body-sm t-tertiary">{NOTHING_TO_RELEASE}</div>}
         {data?.rows.map((r) => (
           <div key={r.number + r.title} className="option row gap-sm wrap" style={{ padding: 10 }}>
             {r.number ? (r.url ? <a className="mono t-brand" href={r.url} target="_blank" rel="noreferrer">#{r.number}</a> : <span className="mono t-brand">#{r.number}</span>) : null}
-            <span className="grow">{r.title}</span>
+            <span className="grow">{r.title}{r.ids && <span className="mono-sm t-tertiary"> · {r.ids}</span>}</span>
             <Badge tone="success">{mergedLabel(r)}</Badge><OverrideBadge by={r.by} /><SelfReviewedBadge self={r.self} />
             <span className="mono-sm t-tertiary">{ago(r.mergedAt)}</span>
           </div>

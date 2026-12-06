@@ -2,7 +2,7 @@
 // src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows } from '../src/releaseList.ts';
+import { branchIds, canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
 import { isOverride } from '../src/team.ts';
 
 const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, head: { ref }, base: { ref: base } });
@@ -57,4 +57,31 @@ test('TC-543 (REQ-126 AC2, AC3, AC5): open Compass pull requests, who edits the 
   assert.equal(canEditNotes('open', []).allowed, true, 'a local project while signed in');
   const notes = draftNotes('v0.3.0', [{ number: 2, title: 'Share a trip' }, { number: 1, title: 'Sign in' }]);
   assert.match(notes, /^## v0\.3\.0\n\n- Share a trip \(#2\)\n- Sign in \(#1\)\n/);
+});
+
+test('TC-543 (REQ-124 AC3, REQ-125 AC5, REQ-126 AC1/AC4): self-review per run, GitHub merges, ids and the audit line', () => {
+  assert.equal(runItem('r1'), 'RUN#r1');
+  // Two runs of the same requirement: Ann built run a, Bob built run b and reviewed run a — not a self-review.
+  const records = [
+    rec('build', 'ann@example.com', 'Dev', ['REQ-001', 'RUN#a']),
+    rec('build', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b']),
+    rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#a', 'PR#1']),
+    rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b', 'PR#2']),
+  ];
+  assert.equal(mergeInfo(1, records).self, false, 'Bob reviewed Ann\'s run of the same requirement');
+  assert.equal(mergeInfo(2, records).self, true, 'Bob reviewed his own run');
+  // Records written before runs were named: the old rule, against build records without a run only.
+  const legacy = [rec('build', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b']), rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'PR#3'])];
+  assert.equal(mergeInfo(3, legacy).self, false, 'a named build record is never matched by items alone');
+  assert.equal(mergeInfo(3, [rec('build', 'bob@example.com', 'Dev', ['REQ-001']), legacy[1]]).self, true, 'legacy records still match');
+
+  // A pull request merged on GitHub is never "Merged in Compass", even when the run exists here (REQ-125 AC5).
+  const rows = releaseRows([pr(4, '2026-12-05T10:00:00Z', 'compass/f-002-req-004-req-005-share')], [], null, 'main', []);
+  assert.equal(mergedLabel(rows[0]), 'Merged on GitHub');
+  assert.equal(rows[0].ids, 'F-002 · REQ-004, REQ-005');
+  assert.equal(branchIds('feature/x'), '');
+  assert.equal(branchIds('compass/f-015-share'), 'F-015');
+
+  // The publisher's audit line replaces any typed into the shared draft.
+  assert.equal(stripAudit('## v1\n\n- A (#1)\nMade in Compass by eve@example.com (PO)\n'), '## v1\n\n- A (#1)');
 });

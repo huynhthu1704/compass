@@ -14,7 +14,7 @@ import { github } from './github';
 import { blocked } from './guardrails';
 import { getP, patchRun, step } from './harness';
 import { getSession } from './firebase';
-import { prItem } from './releaseList';
+import { prItem, runItem } from './releaseList';
 import { now, store } from './store';
 import { canWriteRepo, ciState, independentReview, isReviewComment, recordItems, reviewCovers, selfReviewed, withAudit, type CiState, type ReviewVerdict } from './team';
 import { gateAudit, missingToken, tokenFor } from './token';
@@ -32,7 +32,7 @@ export function canReviewHere(p: Pick<Project, 'repo' | 'demo'>, r: Pick<Run, 'a
 
 /** The items of a review or merge record: the run's items and its pull request ("PR#<n>"), so Release can show who
  *  merged it and whether it was self-reviewed on every device (REQ-126 AC1). */
-const prItems = (r: Run) => [...recordItems(r), ...(r.prNumber ? [prItem(r.prNumber)] : [])];
+const prItems = (r: Run) => [...recordItems(r), runItem(r.id), ...(r.prNumber ? [prItem(r.prNumber)] : [])];
 
 /** True for a pull request on GitHub: always checked live, never simulated (REQ-125 AC4). */
 const onGitHub = (p: Project, r: Run) => !p.demo && !!p.repo && !!r.prNumber;

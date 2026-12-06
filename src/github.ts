@@ -152,13 +152,25 @@ export const github = {
   /** Releases, newest first; drafts are included for people with push access (REQ-126: the shared draft notes). */
   releases: (t: string, r: RepoRef) => gh<{ id: number; tag_name: string; name: string; html_url: string; published_at: string | null; draft: boolean; body: string | null }[]>(t, `${rp(r)}/releases?per_page=20`),
   /** Publishes a release with its notes, or saves it as a draft (REQ-126 AC3). Tags `tag` on the default branch. */
-  createRelease: (t: string, r: RepoRef, tag: string, name: string, body: string, draft = false) =>
-    gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases`, { method: 'POST', body: JSON.stringify({ tag_name: tag, name, body, target_commitish: r.defaultBranch, draft }) }),
+  createRelease: (t: string, r: RepoRef, tag: string, name: string, body: string, draft = false, target = r.defaultBranch) =>
+    gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases`, { method: 'POST', body: JSON.stringify({ tag_name: tag, name, body, target_commitish: target, draft }) }),
   /** Changes a release: the draft's notes, or `draft: false` to publish it (REQ-126 AC3, AC4). */
-  updateRelease: (t: string, r: RepoRef, id: number, patch: { body?: string; draft?: boolean; tag_name?: string; name?: string }) =>
+  updateRelease: (t: string, r: RepoRef, id: number, patch: { body?: string; draft?: boolean; tag_name?: string; name?: string; target_commitish?: string }) =>
     gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  /** Closed pull requests into `base`, most recently updated first (REQ-126: merged since the last release). */
-  closedPRs: (t: string, r: RepoRef, base: string) => gh<{ number: number; title: string; html_url: string; merged_at: string | null; head: { ref: string }; base: { ref: string } }[]>(t, `${rp(r)}/pulls?state=closed&base=${encodeURIComponent(base)}&sort=updated&direction=desc&per_page=100`),
+  /** Closed pull requests into `base`, most recently updated first, until one was last updated before `since` (a pull
+   *  request merged after `since` was updated after it too). At most 10 pages; `cut` when more were left. */
+  async closedPRs(t: string, r: RepoRef, base: string, since?: string) {
+    type PR = { number: number; title: string; html_url: string; merged_at: string | null; updated_at: string; head: { ref: string }; base: { ref: string } };
+    const out: PR[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const batch = await gh<PR[]>(t, `${rp(r)}/pulls?state=closed&base=${encodeURIComponent(base)}&sort=updated&direction=desc&per_page=100&page=${page}`);
+      out.push(...batch);
+      if (batch.length < 100 || (since && batch[batch.length - 1].updated_at < since)) return { prs: out, cut: false };
+    }
+    return { prs: out, cut: true };
+  },
+  /** The commit at the head of a branch: the release is tagged there, so the tag holds exactly what was listed. */
+  branchHead: (t: string, r: RepoRef, branch: string) => gh<{ object: { sha: string } }>(t, `${rp(r)}/git/ref/heads/${encodeURIComponent(branch)}`).then((x) => x.object.sha),
 
   async enablePages(t: string, r: RepoRef) {
     try { return await gh<{ html_url: string }>(t, `${rp(r)}/pages`, { method: 'POST', body: JSON.stringify({ build_type: 'workflow' }) }); }

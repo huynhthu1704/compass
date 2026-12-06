@@ -6,10 +6,25 @@ import { normalizeEmail, type GateSource, type TeamRole } from './team.ts';
 
 /** The approval-record item that names a pull request (REQ-124, REQ-125 records). */
 export const prItem = (n: number) => `PR#${n}`;
+/** The approval-record item that names one coding run: on its build, review and merge records, so a self-review is
+ *  matched to the same run, not to another run of the same requirement (REQ-124 AC3). */
+export const runItem = (id: string) => `RUN#${id}`;
+
+/** Feature and requirement ids from a Compass branch name ("compass/f-001-req-002-req-003-share" → F-001 · REQ-002, REQ-003). */
+export function branchIds(ref: string): string {
+  if (!ref.startsWith('compass/')) return '';
+  const f = ref.match(/\/f-(\d{3})/i)?.[1];
+  const reqs = [...ref.matchAll(/req-(\d{3})/gi)].map((m) => `REQ-${m[1]}`);
+  return [f ? `F-${f}` : '', reqs.join(', ')].filter(Boolean).join(' · ');
+}
+
+/** The release notes without any "Made in Compass by …" line, so the publisher's own audit line is always the one added
+ *  (anyone who edits the shared draft could end it with another person's name). */
+export const stripAudit = (notes: string) => notes.split('\n').filter((l) => !l.startsWith('Made in Compass by ')).join('\n').trimEnd();
 
 export interface PullLite { number: number; title: string; html_url: string; merged_at: string | null; head: { ref: string }; base?: { ref: string } }
 export interface RecordLite { items: string[]; gate: string; email: string; role: string }
-export interface ReleaseRow { number: number; title: string; url: string; mergedAt: string; by?: string; inCompass: boolean; self: boolean }
+export interface ReleaseRow { number: number; title: string; url: string; mergedAt: string; by?: string; inCompass: boolean; self: boolean; ids?: string }
 
 /** The latest published release (drafts do not count): the list starts after it. */
 export function lastPublished(releases: { draft?: boolean; published_at: string | null; tag_name: string }[]): { tag: string; at: string } | null {
@@ -18,14 +33,18 @@ export function lastPublished(releases: { draft?: boolean; published_at: string 
 }
 
 /** Who merged pull request #n through Compass, and whether its code review was a self-review (REQ-124 AC3): the review
- *  record's email equals the email on a build record for the same items. No records (sign-in off) → nothing known. */
+ *  record's email equals the email on the build record of the same run ("RUN#<id>"). Records written before runs were
+ *  named fall back to a build record for the same items. No records (sign-in off) → nothing known. */
 export function mergeInfo(n: number, records: RecordLite[]): { by?: string; self: boolean } {
   const item = prItem(n);
   const merge = records.filter((r) => r.gate === 'merge' && r.items.includes(item)).pop();
   const reviews = records.filter((r) => r.gate === 'review' && r.items.includes(item));
+  const same = (a: string, b: string) => normalizeEmail(a) === normalizeEmail(b);
   const self = reviews.some((rev) => {
+    const run = rev.items.find((x) => x.startsWith('RUN#'));
+    if (run) return records.some((b) => b.gate === 'build' && b.items.includes(run) && same(b.email, rev.email));
     const items = rev.items.filter((x) => x !== item);
-    return records.some((b) => b.gate === 'build' && normalizeEmail(b.email) === normalizeEmail(rev.email) && b.items.length > 0 && b.items.every((x) => items.includes(x)));
+    return records.some((b) => b.gate === 'build' && !b.items.some((x) => x.startsWith('RUN#')) && same(b.email, rev.email) && b.items.length > 0 && b.items.every((x) => items.includes(x)));
   });
   return { ...(merge ? { by: `${merge.email} (${merge.role})` } : {}), self };
 }
@@ -37,7 +56,10 @@ export function releaseRows(prs: PullLite[], records: RecordLite[], since: strin
   return prs
     .filter((p) => p.merged_at && (!p.base || p.base.ref === base) && (!since || p.merged_at > since))
     .sort((a, b) => b.merged_at!.localeCompare(a.merged_at!))
-    .map((p) => { const m = mergeInfo(p.number, records); return { number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at!, ...(m.by ? { by: m.by } : {}), inCompass: !!m.by || mergedHere.includes(p.number), self: m.self }; });
+    .map((p) => {
+      const m = mergeInfo(p.number, records), ids = branchIds(p.head.ref);
+      return { number: p.number, title: p.title, url: p.html_url, mergedAt: p.merged_at!, ...(m.by ? { by: m.by } : {}), inCompass: !!m.by || mergedHere.includes(p.number), self: m.self, ...(ids ? { ids } : {}) };
+    });
 }
 
 /** The label of a row: who merged it, or where. */

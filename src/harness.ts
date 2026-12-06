@@ -17,6 +17,7 @@ import { fmtHits, rag, type Index } from './rag';
 import { nextId, now, store, uid } from './store';
 import { gateAudit, missingToken, tokenFor } from './token';
 import { gateState, recordApproval } from './approvals';
+import { runItem } from './releaseList';
 import { approvalSig, canReuseApproval, gateForAgent, recordItems, withAudit, withReqsInBuild } from './team';
 import { getSession } from './firebase';
 import { featureName, featureOf, migrateSpec } from './spec';
@@ -371,7 +372,7 @@ export async function approveRun(pid: string, rid: string): Promise<string> {
   const email = getSession().email;
   // The person must still hold the owning role: a reused record never skips today's role check.
   const reuse = canReuseApproval(r.approval, email, sig) && gateState(getP(pid), gateForAgent(r.agent)).allowed;
-  const rec = reuse ? r.approval : await recordApproval(getP(pid), gateForAgent(r.agent), recordItems(r)).then((x) => (x && email ? { id: x.id, by: x.text, email, sig } : undefined));
+  const rec = reuse ? r.approval : await recordApproval(getP(pid), gateForAgent(r.agent), r.agent === 'coder' ? [...recordItems(r), runItem(r.id)] : recordItems(r)).then((x) => (x && email ? { id: x.id, by: x.text, email, sig } : undefined));
   if (!reuse) patchRun(pid, rid, (x) => ({ ...x, approval: rec }));
   const by = rec?.by;
   const stamp = by ? { approvedBy: by, approvedAt: now() } : {};
