@@ -2334,7 +2334,8 @@
         "Given an approval of a gate the person owns\nWhen it is saved\nThen approvedBy names the role that owns the gate (REQ-036), e.g. \"dev@example.com (Dev)\" for a code review"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-123",
@@ -2351,7 +2352,8 @@
         "Given the picked roles\nWhen the person opens a page with feature or project actions (REQ-127, REQ-128)\nThen those actions follow the picked roles in the same way"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-124",
@@ -2368,7 +2370,8 @@
         "Given sign-in is off or the demo is open\nWhen the code review is approved\nThen no \"Self-reviewed\" badge is shown, because no person is recorded as the one who started the build"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-125",
@@ -2385,7 +2388,8 @@
         "Given the demo or a local project\nWhen the person merges\nThen the merge is simulated, as release merges are today"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-126",
@@ -2401,7 +2405,8 @@
         "Given a person with the Ops role\nWhen the release is shown\nThen they can edit the draft release notes before the DM or PO confirms, but the release button stays disabled with \"Needs the DM or PO role\""
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-127",
@@ -2418,7 +2423,8 @@
         "Given these actions are commits made with the shared work token (ADR-016), which the Firestore rules never see\nWhen they are limited\nThen the portal disables the buttons and the commit keeps the \"Made in Compass by <email> (<role>)\" line (REQ-042); this is the trace, not a guarantee"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-128",
@@ -2433,7 +2439,8 @@
         "Given the Release page of a project without a live site\nWhen a person with the Ops role, or the super admin, looks at \"Switch GitHub Pages on\"\nThen it is enabled; it still uses the creator token (REQ-044), and without one on this device it says so; for other roles it is disabled with \"Needs the Ops role\""
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     },
     {
       "id": "REQ-129",
@@ -2448,7 +2455,8 @@
         "Given a super admin who has a role that owns the gate\nWhen they pass it\nThen approvedBy names that role and no badge is shown"
       ],
       "approvedBy": "the Product Owner (in chat)",
-      "approvedAt": "2026-12-03T00:00:00.000Z"
+      "approvedAt": "2026-12-03T00:00:00.000Z",
+      "design": "compass/design/2026-12-06-roles-permission-matrix.md"
     }
   ],
   "tests": [
