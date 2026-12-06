@@ -267,12 +267,13 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
   const [tick, setTick] = useState(0);
   const token = tokenFor(p);
   const released = r.status === 'done' && !r.merged;
+  const settled = released || !!r.merged || r.status === 'done'; // merged or released: nothing to act on, nothing to ask GitHub
   const releaseTag = released && r.prNumber ? p.releases.find((x) => x.prs.includes(r.prNumber!))?.tag : undefined;
   useEffect(() => {
     let live = true;
     setErr(null); setSt(null); // never show another run's (or a stale) verdict while loading
-    // A released run is merged: nothing to ask GitHub for.
-    if (released) { setSt({ live: false, verdict: 'approve', ci: 'green', merged: true }); return () => { live = false; }; }
+    // A merged or released run: nothing to ask GitHub for (without a token it would only show an error).
+    if (settled) { setSt({ live: false, verdict: 'approve', ci: 'green', merged: true }); return () => { live = false; }; }
     // A pull request merged directly on GitHub is not stored on the run: Release reads it from GitHub ("Merged on GitHub",
     // REQ-125 AC5), and `r.merged` stays limited to merges made in Compass.
     reviewStatus(p, r).then((s) => live && setSt(s)).catch((e) => live && setErr((e as Error).message));
@@ -289,20 +290,20 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
   return (
     <section className="card stack gap-md" aria-label="Code review and merge">
       <div className="row gap-sm wrap"><div className="h4 grow">Code review &amp; merge{r.prNumber ? ` · PR #${r.prNumber}` : ''}</div>
-        {st && !released && !closed && <Badge tone={VERDICT[st.verdict][1]}>{VERDICT[st.verdict][0]}</Badge>}
+        {st && !settled && !closed && <Badge tone={VERDICT[st.verdict][1]}>{VERDICT[st.verdict][0]}</Badge>}
         {closed && <Badge tone="neutral">Closed</Badge>}
-        {st?.live && <Badge tone={CI[st.ci][1]}>{CI[st.ci][0]}</Badge>}
+        {st?.live && !closed && <Badge tone={CI[st.ci][1]}>{CI[st.ci][0]}</Badge>}
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => setTick((n) => n + 1)}>Refresh</Button></div>
       {err && <div className="body-sm t-danger">{err}</div>}
       {!st && !err && <div className="body-sm t-tertiary">Loading the pull request, its checks and the independent review…</div>}
       {closed && <div className="body-sm t-secondary">{CLOSED_HINT}. Reopen it on GitHub, or start a new build.</div>}
       {!!st?.ignored && <div className="body-sm t-tertiary">{ignoredText(st.ignored)}.</div>}
-      {st && !st.live && !released && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the run's scorecard stands in for the independent review, and the merge is simulated.</div>}
+      {st && !st.live && !settled && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the run's scorecard stands in for the independent review, and the merge is simulated.</div>}
       {st?.body && <details><summary className="body-sm">Independent review (compass/REVIEW.md)</summary><Markdown text={st.body} /></details>}
 
       <div className="stack gap-xs">
         {r.review ? <div className="row gap-sm wrap body-sm"><span>Code review approved{r.review.by ? ` by ${r.review.by}` : ''} · {ago(r.review.at)}</span><OverrideBadge by={r.review.by} /><SelfReviewedBadge self={r.review.self} />
-          {st && !covers && <span className="t-danger">New commits since this approval — approve the code review again.</span>}</div> : null}
+          {st && !covers && !closed && !settled && <span className="t-danger">New commits since this approval — approve the code review again.</span>}</div> : null}
         {(!r.review || (st && !covers)) && !r.merged && !mergedElsewhere && !closed && <div className="row gap-sm wrap">
           {st && !reviewBtn.enabled && reviewBtn.hint && <span id={hid} className="body-sm t-tertiary">{reviewBtn.hint}</span>}
           {reviewBtn.enabled && willSelfReview && <span className="body-sm t-tertiary">You started this build: it will be marked Self-reviewed.</span>}

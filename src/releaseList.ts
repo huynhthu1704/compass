@@ -42,14 +42,18 @@ export function lastPublished(releases: { draft?: boolean; published_at: string 
 /** REQ-126 AC3/AC4: what saving or publishing does with the release of `tag`, read again just before: refuse when that
  *  version was published meanwhile (another tab or person), update the draft that exists now (perhaps saved by someone
  *  else since the page loaded), else create the release. */
-export function releaseAction(releases: { id: number; draft?: boolean; tag_name: string; body?: string | null }[], tag: string): { refuse: string } | { update: number; body: string } | { create: true } {
+export const NOTES_CHANGED = 'The release notes changed on GitHub since this page loaded — refresh to see them';
+export function releaseAction(releases: { id: number; draft?: boolean; tag_name: string; body?: string | null }[], tag: string, loaded: string | null): { refuse: string } | { update: number; body: string } | { create: true } {
   if (releases.some((r) => !r.draft && r.tag_name === tag)) return { refuse: `${tag} was already released — refresh the page` };
   const draft = releases.find((r) => r.draft && r.tag_name === tag);
+  // Saved by someone else since `loaded` (the draft this page shows, or none): never overwrite it, never publish it unseen.
+  const norm = (s: string | null | undefined) => (s ?? '').replace(/\r\n/g, '\n').trim();
+  if (draft && (loaded === null || norm(draft.body) !== norm(loaded))) return { refuse: NOTES_CHANGED };
   return draft ? { update: draft.id, body: draft.body || '' } : { create: true };
 }
 
-/** The notes a release publishes: the publisher's own edit, else the draft as it is now on GitHub (perhaps saved by
- *  someone else since the page loaded), else the first draft built from the list. */
+/** The notes a release publishes: the publisher's own edit, else the draft (the one this page showed: releaseAction
+ *  refuses one changed since), else the first draft built from the list. */
 export const notesToPublish = (edited: string | null, current: { body: string } | null, rows: Pick<ReleaseRow, 'number' | 'title'>[], tag: string) =>
   edited ?? (current?.body || draftNotes(tag, rows));
 

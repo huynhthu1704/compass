@@ -138,7 +138,7 @@ export function independentReview(comments: { body?: string | null; write?: bool
 /** Review comments that do not count because GitHub does not give their author write access (bots, readers): the card
  *  says how many, so a missing verdict is never a silent mystery. */
 export const ignoredReviews = (comments: { body?: string | null; write?: boolean }[]): number => comments.filter((c) => isReviewComment(c.body) && c.write !== true).length;
-export const ignoredText = (n: number) => (n ? `${n} review comment${n === 1 ? '' : 's'} ignored: the author has no write access to the repository` : '');
+export const ignoredText = (n: number) => (n ? `${n} review comment${n === 1 ? '' : 's'} ignored: the author's write access to the repository could not be confirmed` : '');
 /** A pull request closed on GitHub without merging: nothing to review or merge (REQ-124, REQ-125). */
 export const CLOSED_HINT = 'The pull request was closed without merging';
 

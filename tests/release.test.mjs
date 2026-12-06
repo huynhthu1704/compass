@@ -2,7 +2,7 @@
 // src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { branchIds, canEditNotes, draftNotes, lastPublished, notesToPublish, releaseAction, releaseHistory, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
+import { branchIds, canEditNotes, draftNotes, lastPublished, NOTES_CHANGED, notesToPublish, releaseAction, releaseHistory, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
 import { isOverride } from '../src/team.ts';
 
 const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, merge_commit_sha: merged_at && `sha${number}`, head: { ref }, base: { ref: base } });
@@ -109,13 +109,16 @@ test('TC-543 (REQ-126 AC1, AC3, AC4, REQ-129): the last release by version, a fr
   assert.equal(lastPublished([rel('nightly', '2026-12-02T10:00:00Z')]).tag, 'nightly', 'no version tag at all: the latest');
 
   // Saving and publishing read the releases again: a version released meanwhile is refused; a draft saved meanwhile is updated.
-  assert.deepEqual(releaseAction([rel('v0.2.0', '2026-12-05T10:00:00Z')], 'v0.2.0'), { refuse: 'v0.2.0 was already released — refresh the page' });
-  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes' })], 'v0.2.0'), { update: 7, body: 'Ops notes' });
-  assert.deepEqual(releaseAction([rel('v0.1.0', '2026-11-01T10:00:00Z')], 'v0.2.0'), { create: true });
+  assert.deepEqual(releaseAction([rel('v0.2.0', '2026-12-05T10:00:00Z')], 'v0.2.0', null), { refuse: 'v0.2.0 was already released — refresh the page' });
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes' })], 'v0.2.0', 'Ops notes'), { update: 7, body: 'Ops notes' }, 'the draft this page showed');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes\r\n' })], 'v0.2.0', 'Ops notes').update, 7, 'line endings do not count as a change');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes v2' })], 'v0.2.0', 'Ops notes'), { refuse: NOTES_CHANGED }, 'saved again on another device: never overwritten');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes' })], 'v0.2.0', null), { refuse: NOTES_CHANGED }, 'a first draft saved elsewhere is shown before anything is published');
+  assert.deepEqual(releaseAction([rel('v0.1.0', '2026-11-01T10:00:00Z')], 'v0.2.0', null), { create: true });
   // The notes published: the publisher's edit, else the draft as it is now, else the first draft from the list.
   const rows = [{ number: 2, title: 'Share a trip' }];
   assert.equal(notesToPublish('Mine', { body: 'Ops notes' }, rows, 'v0.2.0'), 'Mine');
-  assert.equal(notesToPublish(null, { body: 'Ops notes' }, rows, 'v0.2.0'), 'Ops notes', 'a draft saved on another device is not overwritten');
+  assert.equal(notesToPublish(null, { body: 'Ops notes' }, rows, 'v0.2.0'), 'Ops notes', 'the draft the page showed');
   assert.match(notesToPublish(null, null, rows, 'v0.2.0'), /^## v0\.2\.0\n\n- Share a trip \(#2\)/);
 
   // The history is read from GitHub: every device shows the same, with the Override badge from the audit line.

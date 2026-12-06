@@ -472,6 +472,6 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   // Review comments from authors without write access (a bot, a reader) are counted, not silently dropped.
   assert.equal(ignoredReviews([review('APPROVE', HEAD, false), review('APPROVE', HEAD, null), review('APPROVE'), { body: 'LGTM', write: false }]), 2);
   assert.equal(ignoredText(0), '');
-  assert.equal(ignoredText(1), '1 review comment ignored: the author has no write access to the repository');
-  assert.equal(ignoredText(3), '3 review comments ignored: the author has no write access to the repository');
+  assert.equal(ignoredText(1), '1 review comment ignored: the author\'s write access to the repository could not be confirmed');
+  assert.equal(ignoredText(3), '3 review comments ignored: the author\'s write access to the repository could not be confirmed');
 });

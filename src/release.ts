@@ -78,7 +78,7 @@ export async function saveNotes(p: Project, data: ReleaseData, body: string): Pr
   if (!data.live) return undefined;
   const t = needToken(p), repo = p.repo!;
   // Read again: someone may have saved the first draft, or released this version, since this page loaded.
-  const act = releaseAction(await github.releases(t, repo), data.tag);
+  const act = releaseAction(await github.releases(t, repo), data.tag, data.draft ? data.draft.body : null);
   if ('refuse' in act) throw new Error(act.refuse);
   const rel = 'update' in act ? await github.updateRelease(t, repo, act.update, { body }) : await github.createRelease(t, repo, data.tag, data.tag, body, true, data.head);
   return { id: rel.id, body };
@@ -91,7 +91,7 @@ export async function publishRelease(pid: string, data: ReleaseData, edited: str
   if (!data.rows.length) throw new Error(NOTHING_TO_RELEASE);
   // Read again before anything is recorded: a second click (another tab or person) must not overwrite a published
   // release, and a draft saved since this page loaded is the one published, not left behind.
-  const act = data.live ? releaseAction(await github.releases(needToken(p), p.repo!), data.tag) : null;
+  const act = data.live ? releaseAction(await github.releases(needToken(p), p.repo!), data.tag, data.draft ? data.draft.body : null) : null;
   if (act && 'refuse' in act) throw new Error(act.refuse);
   const rec = await recordApproval(p, 'release', data.rows.filter((r) => r.number).map((r) => prItem(r.number)));
   const by = rec?.text;
