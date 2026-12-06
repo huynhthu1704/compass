@@ -6,7 +6,7 @@ import { store, useStore } from '../store';
 import { missingToken, tokenFor } from '../token';
 import { useGate } from '../approvals';
 import type { Project } from '../types';
-import { ago, Badge, Button, PageHead, useAction } from '../ui';
+import { ago, Badge, Button, PageHead, SelfReviewedBadge, useAction } from '../ui';
 
 type WF = Awaited<ReturnType<typeof github.workflowRuns>>;
 
@@ -52,6 +52,7 @@ export function ReleasePage({ p }: { p: Project }) {
             <input type="checkbox" checked={sel.includes(r.id)} onChange={(e) => setSel((s) => (e.target.checked ? [...s, r.id] : s.filter((x) => x !== r.id)))} />
             {r.featureId && <Badge tone="info">{r.featureId} {p.spec.features.find((f) => f.id === r.featureId)?.name}</Badge>}<span className="mono t-brand">{(r.reqIds || []).join(', ')}</span><span className="grow">{r.goal}</span>
             {r.prNumber && <Badge tone="brand">PR #{r.prNumber}</Badge>}
+            {r.merged && <Badge tone="success">{r.merged.by ? `Merged by ${r.merged.by}` : r.merged.simulated ? 'Merged (simulated)' : 'Merged on GitHub'}</Badge>}<SelfReviewedBadge self={r.review?.self} />
             <Badge tone={r.guardrails.some((g) => g.level === 'block') ? 'danger' : 'success'}>guardrails {r.guardrails.some((g) => g.level === 'block') ? 'blocked' : 'passed'}</Badge>
           </label>
         ))}

@@ -127,6 +127,8 @@ export const github = {
     }
     return out;
   },
+  /** A pull request's comments (issue comments), oldest first: where the "## Independent review" is posted (REQ-124). */
+  issueComments: (t: string, r: RepoRef, n: number) => gh<{ body: string | null; created_at: string }[]>(t, `${rp(r)}/issues/${n}/comments?per_page=100`),
   commentIssue: (t: string, r: RepoRef, n: number, body: string) => gh(t, `${rp(r)}/issues/${n}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
   /** Close an issue as "not planned" (never deletes it). */
   closeIssue: (t: string, r: RepoRef, n: number) => gh(t, `${rp(r)}/issues/${n}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'not_planned' }) }),

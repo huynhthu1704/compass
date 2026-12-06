@@ -170,6 +170,11 @@ export interface Run {
   /** F-015 REQ-037 AC4: the approval record written for this run; a retry after a failed GitHub step reuses it only for
    *  the same signed-in email and the same version (sig of proposal + changes). */
   approval?: { id: string; by: string; email: string; sig: string };
+  /** F-015 REQ-124: the code review approval of this coding run's pull request. `by`/`email` only when a Firebase record
+   *  was written (sign-in on); `sha` is the PR head it covers; `self` when the Dev who started the build approved it. */
+  review?: { by?: string; email?: string; at: string; sha?: string; self?: boolean };
+  /** F-015 REQ-125: the pull request was merged from Compass (`simulated` in the demo and for local projects). */
+  merged?: { by?: string; at: string; simulated?: boolean };
   agent: AgentId;
   stage: Stage;
   featureId?: string;

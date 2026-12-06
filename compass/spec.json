@@ -4051,7 +4051,7 @@
       ],
       "title": "The Self-reviewed and Override badges",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the badge helpers\nWhen the Dev who started a build approves its code review with sign-in on\nThen the run is marked \"Self-reviewed\"; another Dev, the demo or sign-in off gives no badge\nAnd when a super admin with none of the owning roles passes a gate, approvedBy is \"<email> (super admin)\" and the item is marked \"Override\"; a super admin who holds an owning role gets that role and no badge"
     },
     {
@@ -4115,7 +4115,7 @@
       ],
       "title": "Code review and merge buttons follow the role, the independent review and CI",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the code review and merge helpers in src/team.ts\nWhen the latest \"## Independent review\" comment says APPROVE for the PR head, CHANGES NEEDED, APPROVE for an older commit, or is missing\nThen \"Approve code review\" is enabled only for APPROVE on the head, otherwise disabled with \"The independent review asks for changes\", \"The independent review is for an older commit\" or \"Waiting for the independent review\"\nAnd without the Dev role both buttons say \"Needs the Dev role\" first\nAnd \"Merge\" says \"Needs an approved code review\" until the review is approved for the current head, then \"Waiting for green CI\" while a check runs or fails, and is enabled once every check passed\nAnd in the demo or sign-in off an approval writes no record, and a role that does not own the gate is refused"
     }
   ],

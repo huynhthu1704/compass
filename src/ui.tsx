@@ -15,7 +15,9 @@ export const REQ_STATUS_TONE: Record<Requirement['status'], Tone> = { Draft: 'ne
 export const DESIGN_STATUS_TONE: Record<Design['status'], Tone> = { Draft: 'neutral', Approved: 'success' };
 export const Badge = ({ tone = 'neutral', children, title }: { tone?: Tone; children: ReactNode; title?: string }) => <span className={`badge tone-${tone}`} title={title}>{children}</span>;
 /** REQ-129: shown next to an approval a super admin gave without the role that owns the gate ("… (super admin)"). */
-export const OverrideBadge = ({ by }: { by?: string }) => isOverride(by) ? <Badge tone="info" title="A super admin approved without the role that owns this gate">Override</Badge> : null;
+export const OverrideBadge = ({ by }: { by?: string }) => isOverride(by) ? <Badge tone="info" title={`${by!.replace(/\s*\(super admin\)\s*$/, '')} approved as super admin, without the role that owns this gate`}>Override</Badge> : null;
+/** REQ-124 AC3: the Dev who started the build also approved its code review. */
+export const SelfReviewedBadge = ({ self }: { self?: boolean }) => self ? <Badge tone="accent" title="The developer who started this build also approved its code review">Self-reviewed</Badge> : null;
 
 export const STAGE_INFO: Record<Stage, { name: string; vi: string; cls: string; role: string; agent: string }> = {
   idea: { name: 'Idea', vi: 'Ý tưởng', cls: 'phase-discover', role: 'PO', agent: 'Ideation agent' },

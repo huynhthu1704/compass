@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { firebaseEnabled, getSession, loadApprovalEvidence, projectKey, useSession, writeApprovalRecord } from './firebase';
 import { store, useStore } from './store';
-import { approvalBy, baselineFrom, canPass, checksApprovals, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type Gate } from './team';
+import { approvalBy, approvalPath, baselineFrom, canPass, checksApprovals, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type Gate } from './team';
 import { pickedRoles, type Project } from './types';
 
 /** Gates use the team's roles on real (GitHub) projects whenever sign-in is on, and fail closed until the person is signed in. */
@@ -36,7 +36,9 @@ export const NOT_ALLOWED = 'Not allowed for your roles';
  *  or null when no record is written (sign-in off, demo or local project). Throws "Not allowed for your roles" when the
  *  team or picked roles do not own the gate (REQ-122, REQ-123 AC4), or when Firestore refuses the record (REQ-037 AC2). */
 export async function recordApproval(p: Pick<Project, 'repo' | 'demo'>, gate: Gate, items: string[]): Promise<{ text: string; id: string } | null> {
-  if (!gated(p)) { if (!gateState(p, gate).allowed) throw new Error(NOT_ALLOWED); return null; }
+  const path = approvalPath(sourceFor(p), gateState(p, gate).allowed);
+  if (path === 'refuse') throw new Error(NOT_ALLOWED);
+  if (path === 'none') return null;
   const { roles, superAdmin, email } = rolesFor(p);
   const by = canPass(gate, roles, superAdmin) ? approvalBy(email, roles, gate, superAdmin) : null;
   if (!by) throw new Error(NOT_ALLOWED);

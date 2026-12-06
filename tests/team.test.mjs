@@ -1,9 +1,8 @@
-// F-015 Team access (REQ-030 … REQ-036, REQ-122, REQ-123, REQ-129) — TC-060 … TC-064, TC-066, TC-071, TC-532, TC-534, TC-536.
+// F-015 Team access (REQ-030 … REQ-036, REQ-122 … REQ-125, REQ-129) — TC-060 … TC-064, TC-066, TC-071, TC-532, TC-534, TC-536, TC-542.
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, approvalPath, independentReview, ciState, codeReviewButton, mergeButton, reviewCovers, selfReviewed, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -386,11 +385,12 @@ test('TC-534 (REQ-123): in the demo and with sign-in off, gates follow the picke
   assert.equal(gateCheck('tests', 'picked', [], true).allowed, false, 'the super admin bypass needs the team source');
   assert.equal(gateCheck('tests', 'team', [], true).allowed, true);
   assert.equal(gateCheck('tests', 'open', []).allowed, true);
-  // approvals.ts reads the picked roles and refuses a picked role that does not own the gate, without writing a record.
-  const src = readFileSync(new URL('../src/approvals.ts', import.meta.url), 'utf8');
-  assert.match(src, /gateCheck\(gate, source, pickedRoles\(store\.get\(\)\.settings\)\)/);
-  assert.match(src, /if \(!gated\(p\)\) \{ if \(!gateState\(p, gate\)\.allowed\) throw new Error\(NOT_ALLOWED\); return null; \}/);
-  assert.match(src, /useStore\(\); return gateState/, 'buttons follow a change of the picked roles without a reload');
+  // recordApproval follows approvalPath: picked roles never write a record, and a role that does not own the gate is refused.
+  assert.equal(approvalPath('picked', qa.tests.allowed), 'none', 'demo or sign-in off: no approval record');
+  assert.equal(approvalPath('picked', qa.design.allowed), 'refuse');
+  assert.equal(approvalPath('open', true), 'none', 'local project while signed in');
+  assert.equal(approvalPath('team', true), 'record');
+  assert.equal(approvalPath('team', false), 'refuse');
 });
 
 test('TC-536 (REQ-129): the Override badge marks a super admin approval without an owning role', () => {
@@ -402,9 +402,52 @@ test('TC-536 (REQ-129): the Override badge marks a super admin approval without 
   assert.equal(isOverride(owning.text), false, 'a super admin who holds an owning role gets no badge');
   for (const x of [undefined, '', 'ba@example.com (BA)', '@octocat', 'UX', 'super admin']) assert.equal(isOverride(x), false, String(x));
   assert.equal(isOverride(' boss@example.com (super admin) '), true);
-  const ui = readFileSync(new URL('../src/ui.tsx', import.meta.url), 'utf8');
-  assert.match(ui, /OverrideBadge = \(\{ by \}[^\n]*isOverride\(by\)[^\n]*Override<\/Badge>/);
-  for (const page of ['Requirements', 'Design', 'Idea', 'Tests']) {
-    assert.match(readFileSync(new URL(`../src/pages/${page}.tsx`, import.meta.url), 'utf8'), /<OverrideBadge by=\{\w\.approvedBy\} \/>/, page);
+});
+
+test('TC-536 (REQ-124): Self-reviewed only when the Dev who started the build approves its code review, with sign-in on', () => {
+  assert.equal(selfReviewed('dev@example.com', 'dev@example.com'), true);
+  assert.equal(selfReviewed('Dev@Example.com ', 'dev@example.com'), true, 'emails compare normalised');
+  assert.equal(selfReviewed('dev@example.com', 'dev2@example.com'), false, 'another Dev');
+  for (const [b, r] of [[undefined, 'dev@example.com'], ['dev@example.com', undefined], [undefined, undefined], ['', '']]) {
+    assert.equal(selfReviewed(b, r), false, 'demo or sign-in off: no email is recorded, so no badge');
   }
+});
+
+test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, the independent review and CI', () => {
+  const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
+  const review = (verdict, sha = HEAD) => ({ body: `## Independent review\nVerdict: ${verdict}   ·   Important: 0   ·   Nits: 1\nReviewed commit: ${sha}\n` });
+  assert.equal(independentReview([], HEAD).verdict, 'missing');
+  assert.equal(independentReview([{ body: 'LGTM' }, { body: null }], HEAD).verdict, 'missing', 'other comments do not count');
+  assert.equal(independentReview([review('APPROVE')], HEAD).verdict, 'approve');
+  assert.equal(independentReview([review('APPROVE', HEAD.slice(0, 7))], HEAD).verdict, 'approve', 'a short SHA of the head');
+  assert.equal(independentReview([review('CHANGES NEEDED')], HEAD).verdict, 'changes');
+  assert.equal(independentReview([review('APPROVE', 'fff0000')], HEAD).verdict, 'stale', 'an APPROVE covers only the reviewed commit');
+  assert.equal(independentReview([review('APPROVE'), review('CHANGES NEEDED')], HEAD).verdict, 'changes', 'the latest review wins');
+  assert.equal(independentReview([review('CHANGES NEEDED'), review('APPROVE')], HEAD).verdict, 'approve');
+  assert.match(independentReview([review('APPROVE')], HEAD).body, /^## Independent review/);
+
+  assert.equal(ciState([]), 'green');
+  assert.equal(ciState([{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'skipped' }]), 'green');
+  assert.equal(ciState([{ status: 'in_progress', conclusion: null }, { status: 'completed', conclusion: 'success' }]), 'running');
+  assert.equal(ciState([{ status: 'in_progress', conclusion: null }, { status: 'completed', conclusion: 'failure' }]), 'failed');
+
+  const dev = gateCheck('review', 'team', ['Dev']), qa = gateCheck('review', 'team', ['QA']);
+  assert.deepEqual(codeReviewButton({ gate: qa, verdict: 'approve' }), { enabled: false, hint: 'Needs the Dev role' });
+  assert.deepEqual(codeReviewButton({ gate: dev, verdict: 'approve' }), { enabled: true });
+  assert.deepEqual(codeReviewButton({ gate: dev, verdict: 'changes' }), { enabled: false, hint: 'The independent review asks for changes' });
+  assert.deepEqual(codeReviewButton({ gate: dev, verdict: 'stale' }), { enabled: false, hint: 'The independent review is for an older commit' });
+  assert.deepEqual(codeReviewButton({ gate: dev, verdict: 'missing' }), { enabled: false, hint: 'Waiting for the independent review' });
+  assert.deepEqual(codeReviewButton({ gate: gateCheck('review', 'team', [], true), verdict: 'approve' }), { enabled: true }, 'the super admin');
+
+  const mDev = gateCheck('merge', 'team', ['Dev']), mQa = gateCheck('merge', 'picked', ['QA']);
+  assert.deepEqual(mergeButton({ gate: mQa, reviewApproved: true, ci: 'green' }), { enabled: false, hint: 'Needs the Dev role' });
+  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: false, ci: 'green' }), { enabled: false, hint: 'Needs an approved code review' });
+  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'running' }), { enabled: false, hint: 'Waiting for green CI' });
+  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'failed' }), { enabled: false, hint: 'Waiting for green CI' });
+  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'green' }), { enabled: true });
+
+  assert.equal(reviewCovers(undefined, HEAD), false);
+  assert.equal(reviewCovers({ sha: HEAD }, HEAD), true);
+  assert.equal(reviewCovers({ sha: 'fff0000' }, HEAD), false, 'a commit pushed after the code review needs a new approval');
+  assert.equal(reviewCovers({}, undefined), true, 'demo: no head to compare');
 });

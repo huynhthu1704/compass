@@ -1,0 +1,95 @@
+// F-015 Code review and merge by a developer (REQ-124, REQ-125; ADR-029, design SCR-12).
+// After a coding run opened its pull request, a Dev approves the code review once the independent review (compass/REVIEW.md)
+// says APPROVE for the PR head, then merges it once CI is green. The merge goes live through the deploy workflow.
+// Where it is enforced: with sign-in on, Firestore refuses a review or merge record from someone without Dev (TC-533).
+// The GitHub merge itself is a call with the shared work token, which Firestore never sees: the checks below are the
+// portal's, and the REQ-042 audit line is the trace, not a guarantee. In the demo and for local projects it is simulated.
+import { recordApproval } from './approvals';
+import { specFiles } from './framework';
+import { github } from './github';
+import { blocked } from './guardrails';
+import { getP, patchRun, step } from './harness';
+import { getSession } from './firebase';
+import { now, store } from './store';
+import { ciState, independentReview, recordItems, reviewCovers, selfReviewed, withAudit, type CiState, type ReviewVerdict } from './team';
+import { gateAudit, missingToken, tokenFor } from './token';
+import type { Project, Run } from './types';
+
+export interface ReviewStatus { live: boolean; verdict: ReviewVerdict; body?: string; ci: CiState; headSha?: string; merged: boolean }
+
+/** A coding run that can be reviewed and merged here: its pull request on a live project, or any approved coding run in
+ *  the demo or a local project (simulated). A demo-mode change on a real repository has no pull request and never merges. */
+export function canReviewHere(p: Pick<Project, 'repo' | 'demo'>, r: Pick<Run, 'agent' | 'status' | 'prNumber'>): boolean {
+  if (r.agent !== 'coder' || (r.status !== 'approved' && r.status !== 'done')) return false;
+  return !p.repo || !!p.demo || !!r.prNumber;
+}
+
+const isLive = (p: Project, r: Run) => !p.demo && !!p.repo && !!r.prNumber && !!tokenFor(p);
+
+/** The pull request's state: head, merged, CI and the latest independent review. In the demo and for local projects the
+ *  run's own scorecard stands in for the review (a blocking guardrail asks for changes) and CI counts as green. */
+export async function reviewStatus(p: Project, r: Run): Promise<ReviewStatus> {
+  if (!isLive(p, r)) {
+    const miss = p.repo && !p.demo ? missingToken(p) : null;
+    if (miss) throw new Error(miss);
+    return { live: false, verdict: blocked(r.guardrails) ? 'changes' : 'approve', ci: 'green', merged: !!r.merged };
+  }
+  const t = tokenFor(p)!, repo = p.repo!;
+  const pr = await github.getPR(t, repo, r.prNumber!);
+  const [comments, checks] = await Promise.all([github.issueComments(t, repo, r.prNumber!), github.checks(t, repo, pr.head.sha)]);
+  const rev = independentReview(comments, pr.head.sha);
+  return { live: true, verdict: rev.verdict, body: rev.body, ci: ciState(checks), headSha: pr.head.sha, merged: pr.merged };
+}
+
+/** REQ-124: the Dev approves the code review. The review must say APPROVE for the current head; the approval is recorded
+ *  first (Firestore refuses it without Dev); Self-reviewed when the same email started the build (AC3). */
+export async function approveCodeReview(pid: string, rid: string): Promise<string> {
+  const p = getP(pid), r = p.runs.find((x) => x.id === rid)!;
+  if (!canReviewHere(p, r)) throw new Error('This run has no pull request to review.');
+  const st = await reviewStatus(p, r);
+  if (st.merged) throw new Error('Already merged.');
+  if (st.verdict !== 'approve') throw new Error(st.verdict === 'changes' ? 'The independent review asks for changes' : st.verdict === 'stale' ? 'The independent review is for an older commit' : 'Waiting for the independent review');
+  const rec = await recordApproval(p, 'review', recordItems(r));
+  const email = rec ? getSession().email : undefined;
+  const self = selfReviewed(r.approval?.email, email);
+  patchRun(pid, rid, (x) => ({ ...x, review: { ...(rec ? { by: rec.text, email } : {}), at: now(), ...(st.headSha ? { sha: st.headSha } : {}), ...(self ? { self } : {}) } }));
+  step(pid, rid, 'approval', `Code review approved${rec ? ` by ${rec.text}` : ''}${self ? ' · Self-reviewed' : ''}`, st.headSha ? `Covers ${st.headSha.slice(0, 7)}` : undefined, { ok: true });
+  return self ? 'Code review approved — marked Self-reviewed.' : 'Code review approved.';
+}
+
+/** REQ-125: the Dev merges a pull request whose code review covers its head and whose CI is green. Records the merge
+ *  approval, squash-merges, marks the requirements Done and commits the spec (the push deploys to GitHub Pages). */
+export async function mergeRun(pid: string, rid: string): Promise<string> {
+  const p = getP(pid), r = p.runs.find((x) => x.id === rid)!;
+  if (!canReviewHere(p, r)) throw new Error('This run has no pull request to merge.');
+  if (r.merged) throw new Error('Already merged.');
+  const st = await reviewStatus(p, r);
+  if (st.live && st.merged) { // merged directly on GitHub: no merge record, nobody named (REQ-125 AC5)
+    patchRun(pid, rid, (x) => ({ ...x, merged: { at: now() } }));
+    return `#${r.prNumber} was already merged on GitHub.`;
+  }
+  if (!reviewCovers(r.review, st.headSha)) throw new Error('Needs an approved code review');
+  if (st.ci !== 'green') throw new Error('Waiting for green CI');
+  const rec = await recordApproval(p, 'merge', recordItems(r));
+  const by = rec?.text;
+  const reqIds = r.reqIds || [];
+  const done = (x: Project): Project => ({
+    ...x,
+    runs: x.runs.map((y) => (y.id === rid ? { ...y, merged: { ...(by ? { by } : {}), at: now(), ...(st.live ? {} : { simulated: true }) } } : y)),
+    spec: { ...x.spec, requirements: x.spec.requirements.map((q) => (reqIds.includes(q.id) ? { ...q, status: 'Done' } : q)) },
+  });
+  if (!st.live) {
+    store.update(pid, done);
+    step(pid, rid, 'github', `Merge ${r.prNumber ? `#${r.prNumber} ` : ''}(simulated)`, by ? `by ${by}` : undefined, { ok: true });
+    return `Merged (simulated). ${reqIds.join(', ') || 'The change'} marked Done.`;
+  }
+  const t = tokenFor(p)!, repo = p.repo!;
+  const audit = gateAudit(by);
+  const pr = await github.getPR(t, repo, r.prNumber!);
+  await github.mergePR(t, repo, r.prNumber!, `${pr.title} (#${r.prNumber})`, audit || undefined);
+  store.update(pid, done);
+  step(pid, rid, 'github', `Squash-merged #${r.prNumber}`, by ? `by ${by}` : undefined, { ok: true });
+  await github.commit(t, repo, repo.defaultBranch, withAudit(`docs(compass): merged #${r.prNumber} — ${reqIds.join(', ') || 'change'} done`, audit), specFiles(getP(pid)));
+  store.update(pid, (x) => ({ ...x, dirty: false }));
+  return `Merged #${r.prNumber}. The deploy workflow publishes it to GitHub Pages.`;
+}
