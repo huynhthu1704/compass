@@ -292,7 +292,7 @@ export async function loadApprovalEvidence(key: string): Promise<import('./team'
   return {
     hasBaseline: base.exists(),
     baseline: base.exists() ? ((base.data().approvals || []) as import('./team').BaselineApproval[]) : [],
-    records: recs.docs.map((d) => { const x = d.data(); return { items: x.items || [], gate: x.gate, email: x.email, role: x.role }; }),
+    records: recs.docs.map((d) => { const x = d.data(); return { items: x.items || [], gate: x.gate, email: x.email, role: x.role, at: x.at?.toDate?.().toISOString() || '' }; }),
   };
 }
 

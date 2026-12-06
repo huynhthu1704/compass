@@ -2,7 +2,8 @@
 // src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { branchIds, canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
+import { readFileSync } from 'node:fs';
+import { branchIds, canEditNotes, draftNotes, EMPTY_NOTES, lastPublished, NOTES_CHANGED, notesToPublish, releaseAction, releaseHistory, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
 import { isOverride } from '../src/team.ts';
 
 const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, merge_commit_sha: merged_at && `sha${number}`, head: { ref }, base: { ref: base } });
@@ -99,4 +100,54 @@ test('TC-543 (REQ-126 AC1, AC4): a release holds commits, not times — a merge 
   const next = releaseRows(prs, [], { in: ['sha7'] }, 'main');
   assert.deepEqual(next.map((r) => r.number), [7]);
   assert.deepEqual(releaseRows([{ ...pr(8, '2026-12-05T11:00:00Z'), merge_commit_sha: null }], [], { in: ['sha8'] }, 'main'), [], 'no merge commit: not in the range');
+});
+
+test('TC-543 (REQ-126 AC1, AC3, AC4, REQ-129): the last release by version, a fresh look before saving or publishing, history from GitHub', () => {
+  const rel = (tag_name, published_at, draft = false, extra = {}) => ({ id: tag_name.length * 10 + (draft ? 1 : 0), tag_name, published_at, draft, html_url: `https://github.com/o/r/releases/tag/${tag_name}`, ...extra });
+  // A v0.1.1 hotfix published after v0.2.0 is not where the next list starts: the highest version is.
+  assert.deepEqual(lastPublished([rel('v0.2.0', '2026-12-01T10:00:00Z'), rel('v0.1.1', '2026-12-02T10:00:00Z')]), { tag: 'v0.2.0', at: '2026-12-01T10:00:00Z' });
+  assert.deepEqual(lastPublished([rel('nightly', '2026-12-02T10:00:00Z'), rel('v0.1.0', '2026-11-01T10:00:00Z')]).tag, 'v0.1.0', 'a version tag first');
+  assert.equal(lastPublished([rel('nightly', '2026-12-02T10:00:00Z')]).tag, 'nightly', 'no version tag at all: the latest');
+
+  // Saving and publishing read the releases again: a version released meanwhile is refused; a draft saved meanwhile is updated.
+  assert.deepEqual(releaseAction([rel('v0.2.0', '2026-12-05T10:00:00Z')], 'v0.2.0', null), { refuse: 'v0.2.0 was already released — refresh the page' });
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes' })], 'v0.2.0', 'Ops notes'), { update: 7, body: 'Ops notes' }, 'the draft this page showed');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes\r\n' })], 'v0.2.0', 'Ops notes').update, 7, 'line endings do not count as a change');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes v2' })], 'v0.2.0', 'Ops notes'), { refuse: NOTES_CHANGED }, 'saved again on another device: never overwritten');
+  assert.deepEqual(releaseAction([rel('v0.2.0', null, true, { id: 7, body: 'Ops notes' })], 'v0.2.0', null), { refuse: NOTES_CHANGED }, 'a first draft saved elsewhere is shown before anything is published');
+  assert.deepEqual(releaseAction([rel('v0.1.0', '2026-11-01T10:00:00Z')], 'v0.2.0', null), { create: true });
+  // The notes published: the publisher's edit, else the draft as it is now, else the first draft from the list.
+  const rows = [{ number: 2, title: 'Share a trip' }];
+  assert.equal(notesToPublish('Mine', { body: 'Ops notes' }, rows, 'v0.2.0'), 'Mine');
+  assert.equal(notesToPublish(null, { body: 'Ops notes' }, rows, 'v0.2.0'), 'Ops notes', 'the draft the page showed');
+  assert.match(notesToPublish(null, null, rows, 'v0.2.0'), /^## v0\.2\.0\n\n- Share a trip \(#2\)/);
+  assert.equal(notesToPublish(null, { body: '' }, rows, 'v0.2.0'), '', 'an emptied draft stays empty, as the page shows it');
+  assert.equal(EMPTY_NOTES, 'The release notes are empty — write what is in this release first');
+
+  // An edit keeps the draft it started from, across a Refresh: the DM edits D1, Ops saves D2, the DM is refused, refreshes
+  // (the page now loads D2) and saves again — still refused, because the edit was based on D1.
+  const d2 = [rel('v0.2.0', null, true, { id: 7, body: 'D2' })];
+  const base = 'D1'; // stored when "Edit notes" was clicked
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', base), { refuse: NOTES_CHANGED }, 'before the refresh');
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', base), { refuse: NOTES_CHANGED }, 'after the refresh: the base is the edit\'s, not the reloaded draft');
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', 'D2').update, 7, 'after Cancel and a new edit of D2');
+  const page = readFileSync(new URL('../src/pages/Release.tsx', import.meta.url), 'utf8');
+  assert.match(page, /onClick=\{\(\) => \{ setBase\(data\.draft \? data\.draft\.body : null\); setNotes\(text\); \}\}>Edit notes</, 'the base is taken when the edit starts');
+  assert.match(page, /saveNotes\(p, data!, text, baseNow\(\)\)/);
+  assert.match(page, /publishRelease\(p\.id, data!, notes \?\? kept, \(s\) => setLog\(\(l\) => \[\.\.\.l, s\]\), baseNow\(\)\)/);
+
+  // The history is read from GitHub: every device shows the same, with the Override badge from the audit line.
+  const hist = releaseHistory([
+    rel('v0.3.0', null, true, { body: 'draft' }),
+    rel('v0.1.0', '2026-11-01T10:00:00Z', false, { body: '- A (#1)\n\nMade in Compass by dm@example.com (DM)' }),
+    rel('v0.2.0', '2026-12-01T10:00:00Z', false, { body: '- B (#2)\n- C (#3)\n- B again (#2)\n\nMade in Compass by boss@example.com (super admin)' }),
+    rel('v0.0.1', '2026-10-01T10:00:00Z', false, { body: null }),
+  ]);
+  assert.deepEqual(hist.map((h) => [h.tag, h.prs, h.by]), [['v0.2.0', [2, 3], 'boss@example.com (super admin)'], ['v0.1.0', [1], 'dm@example.com (DM)'], ['v0.0.1', [], undefined]]);
+  assert.ok(isOverride(hist[0].by) && !isOverride(hist[1].by), 'REQ-129 on releases from every device');
+
+  // Several merge records for one pull request (an attempt GitHub refused, then a second one): the latest by server time.
+  const recs = [rec('merge', 'b@example.com', 'Dev', ['PR#9']), rec('merge', 'a@example.com', 'Dev', ['PR#9'])];
+  recs[0].at = '2026-12-05T11:00:00.000Z'; recs[1].at = '2026-12-05T10:00:00.000Z';
+  assert.equal(mergeInfo(9, recs).by, 'b@example.com (Dev)', 'the order Firestore returns them in does not matter');
 });

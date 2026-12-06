@@ -2,7 +2,7 @@
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, approvalPath, canWriteRepo, isReviewComment, independentReview, ciState, codeReviewButton, mergeButton, reviewCovers, selfReviewed, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, approvalPath, canWriteRepo, isReviewComment, independentReview, ignoredReviews, ignoredText, CLOSED_HINT, ciState, codeReviewButton, mergeButton, reviewCovers, selfReviewed, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -464,4 +464,14 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   assert.equal(reviewCovers({ sha: 'fff0000' }, HEAD), false, 'a commit pushed after the code review needs a new approval');
   assert.equal(reviewCovers({}, undefined), true, 'demo: no head to compare');
   assert.equal(reviewCovers({}, HEAD), false, 'an approval without a head never covers a real pull request');
+
+  // A pull request closed without merging: neither button, whatever the role or the review.
+  assert.equal(CLOSED_HINT, 'The pull request was closed without merging');
+  assert.deepEqual(codeReviewButton({ gate: dev, verdict: 'approve', closed: true }), { enabled: false, hint: CLOSED_HINT });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, closed: true }), { enabled: false, hint: CLOSED_HINT });
+  // Review comments from authors without write access (a bot, a reader) are counted, not silently dropped.
+  assert.equal(ignoredReviews([review('APPROVE', HEAD, false), review('APPROVE', HEAD, null), review('APPROVE'), { body: 'LGTM', write: false }]), 2);
+  assert.equal(ignoredText(0), '');
+  assert.equal(ignoredText(1), '1 review comment ignored: the author\'s write access to the repository could not be confirmed');
+  assert.equal(ignoredText(3), '3 review comments ignored: the author\'s write access to the repository could not be confirmed');
 });
