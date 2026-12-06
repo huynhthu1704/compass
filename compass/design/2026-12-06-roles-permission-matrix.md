@@ -1,6 +1,6 @@
 # Design: One roles and permission matrix (code review, merge, release, demo roles, actions)
 
-Status: Draft
+Status: Approved (by the Product Owner, 2026-12-06, in chat: "approve the design")
 Requirements: REQ-122, REQ-123, REQ-124, REQ-125, REQ-126, REQ-127, REQ-128, REQ-129
 Intent: [compass/intent/2026-11-28-roles-permission-matrix.md](../intent/2026-11-28-roles-permission-matrix.md) · decision ADR-029
 Design tool: [Figma · F-015 section](https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=98-704) (screens SCR-12 … SCR-15, below SCR-11)
