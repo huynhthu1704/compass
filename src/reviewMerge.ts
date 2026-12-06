@@ -16,11 +16,11 @@ import { getP, patchRun, step } from './harness';
 import { getSession } from './firebase';
 import { prItem, runItem } from './releaseList';
 import { now, store } from './store';
-import { canWriteRepo, ciState, independentReview, isReviewComment, recordItems, reviewCovers, selfReviewed, withAudit, type CiState, type ReviewVerdict } from './team';
+import { canWriteRepo, ciState, CLOSED_HINT, ignoredReviews, independentReview, isReviewComment, recordItems, reviewCovers, selfReviewed, withAudit, type CiState, type ReviewVerdict } from './team';
 import { gateAudit, missingToken, tokenFor } from './token';
 import type { Project, Run } from './types';
 
-export interface ReviewStatus { live: boolean; verdict: ReviewVerdict; body?: string; ci: CiState; headSha?: string; merged: boolean }
+export interface ReviewStatus { live: boolean; verdict: ReviewVerdict; body?: string; ci: CiState; headSha?: string; merged: boolean; closed?: boolean; ignored?: number }
 
 /** A coding run that can be reviewed and merged here: its pull request on a GitHub project, or any approved coding run in
  *  the demo or a local project (simulated). A demo-mode change on a real repository has no pull request and never merges.
@@ -48,8 +48,9 @@ export async function reviewStatus(p: Project, r: Run): Promise<ReviewStatus> {
   const [comments, checks] = await Promise.all([github.issueComments(t, repo, r.prNumber!), github.checks(t, repo, pr.head.sha)]);
   const logins = [...new Set(comments.filter((c) => isReviewComment(c.body) && c.user?.login).map((c) => c.user!.login))];
   const perms = new Map(await Promise.all(logins.map(async (l) => [l, canWriteRepo(await github.collaboratorPermission(t, repo, l).catch(() => null))] as const)));
-  const rev = independentReview(comments.map((c) => ({ body: c.body, write: !!c.user && perms.get(c.user.login) === true })), pr.head.sha);
-  return { live: true, verdict: rev.verdict, body: rev.body, ci: ciState(checks), headSha: pr.head.sha, merged: pr.merged };
+  const marked = comments.map((c) => ({ body: c.body, write: !!c.user && perms.get(c.user.login) === true }));
+  const rev = independentReview(marked, pr.head.sha), ignored = ignoredReviews(marked);
+  return { live: true, verdict: rev.verdict, body: rev.body, ci: ciState(checks), headSha: pr.head.sha, merged: pr.merged, ...(!pr.merged && pr.state === 'closed' ? { closed: true } : {}), ...(ignored ? { ignored } : {}) };
 }
 
 /** REQ-124: the Dev approves the code review. The review must say APPROVE for the current head; the approval is recorded
@@ -59,6 +60,7 @@ export async function approveCodeReview(pid: string, rid: string): Promise<strin
   if (!canReviewHere(p, r)) throw new Error('This run has no pull request to review.');
   const st = await reviewStatus(p, r);
   if (st.merged) throw new Error('Already merged.');
+  if (st.closed) throw new Error(CLOSED_HINT);
   if (st.verdict !== 'approve') throw new Error(st.verdict === 'changes' ? 'The independent review asks for changes' : st.verdict === 'stale' ? 'The independent review is for an older commit' : 'Waiting for the independent review');
   const rec = await recordApproval(p, 'review', prItems(r));
   const email = rec ? getSession().email : undefined;
@@ -75,7 +77,8 @@ export async function mergeRun(pid: string, rid: string): Promise<string> {
   if (!canReviewHere(p, r)) throw new Error('This run has no pull request to merge.');
   if (r.merged || r.status === 'done') throw new Error('Already merged.');
   const st = await reviewStatus(p, r);
-  if (st.merged) throw new Error('Already merged.'); // merged on GitHub: the card records it, with nobody named (REQ-125 AC5)
+  if (st.merged) throw new Error('Already merged.'); // merged on GitHub: the card shows it, Release names nobody (REQ-125 AC5)
+  if (st.closed) throw new Error(CLOSED_HINT);
   if (!reviewCovers(r.review, st.headSha)) throw new Error('Needs an approved code review');
   if (st.verdict !== 'approve') throw new Error(st.verdict === 'changes' ? 'The independent review asks for changes' : st.verdict === 'stale' ? 'The independent review is for an older commit' : 'Waiting for the independent review');
   if (st.ci !== 'green') throw new Error('Waiting for green CI');

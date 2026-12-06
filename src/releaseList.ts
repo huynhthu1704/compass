@@ -23,13 +23,45 @@ export function branchIds(ref: string): string {
 export const stripAudit = (notes: string) => notes.split('\n').filter((l) => !l.startsWith('Made in Compass by ')).join('\n').trimEnd();
 
 export interface PullLite { number: number; title: string; html_url: string; merged_at: string | null; merge_commit_sha?: string | null; head: { ref: string }; base?: { ref: string } }
-export interface RecordLite { items: string[]; gate: string; email: string; role: string }
+export interface RecordLite { items: string[]; gate: string; email: string; role: string; at?: string }
 export interface ReleaseRow { number: number; title: string; url: string; mergedAt: string; by?: string; inCompass: boolean; self: boolean; ids?: string }
 
-/** The latest published release (drafts do not count): the list starts after it. */
+const semver = (tag: string) => { const m = tag.match(/^v?(\d+)\.(\d+)\.(\d+)/); return m ? [+m[1], +m[2], +m[3]] : null; };
+const bySemver = (a: number[], b: number[]) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2];
+
+/** The highest-versioned published release (drafts do not count), as the next version is numbered from it: the list
+ *  starts after its tag. A hotfix tagged later on an older line (v0.1.1 after v0.2.0) is not the start. Releases without
+ *  a version tag count only when no release has one (the latest published). */
 export function lastPublished(releases: { draft?: boolean; published_at: string | null; tag_name: string }[]): { tag: string; at: string } | null {
-  const pub = releases.filter((r) => !r.draft && r.published_at).sort((a, b) => b.published_at!.localeCompare(a.published_at!))[0];
-  return pub ? { tag: pub.tag_name, at: pub.published_at! } : null;
+  const pub = releases.filter((r) => !r.draft && r.published_at);
+  const versioned = pub.filter((r) => semver(r.tag_name)).sort((a, b) => bySemver(semver(a.tag_name)!, semver(b.tag_name)!) || b.published_at!.localeCompare(a.published_at!));
+  const top = versioned[0] || [...pub].sort((a, b) => b.published_at!.localeCompare(a.published_at!))[0];
+  return top ? { tag: top.tag_name, at: top.published_at! } : null;
+}
+
+/** REQ-126 AC3/AC4: what saving or publishing does with the release of `tag`, read again just before: refuse when that
+ *  version was published meanwhile (another tab or person), update the draft that exists now (perhaps saved by someone
+ *  else since the page loaded), else create the release. */
+export function releaseAction(releases: { id: number; draft?: boolean; tag_name: string; body?: string | null }[], tag: string): { refuse: string } | { update: number; body: string } | { create: true } {
+  if (releases.some((r) => !r.draft && r.tag_name === tag)) return { refuse: `${tag} was already released — refresh the page` };
+  const draft = releases.find((r) => r.draft && r.tag_name === tag);
+  return draft ? { update: draft.id, body: draft.body || '' } : { create: true };
+}
+
+/** The notes a release publishes: the publisher's own edit, else the draft as it is now on GitHub (perhaps saved by
+ *  someone else since the page loaded), else the first draft built from the list. */
+export const notesToPublish = (edited: string | null, current: { body: string } | null, rows: Pick<ReleaseRow, 'number' | 'title'>[], tag: string) =>
+  edited ?? (current?.body || draftNotes(tag, rows));
+
+/** The published releases read from GitHub, newest first, so every device shows the same history: the pull requests
+ *  named in the notes ("(#12)") and who released it, from the audit line at the end of the notes (REQ-042; the Override
+ *  badge, REQ-129). The audit line is written by the publisher's browser: a trace, not a guarantee. */
+export interface HistoryRow { tag: string; url: string; date: string; prs: number[]; by?: string }
+export function releaseHistory(releases: { draft?: boolean; published_at: string | null; tag_name: string; html_url: string; body?: string | null }[]): HistoryRow[] {
+  return releases.filter((r) => !r.draft && r.published_at).sort((a, b) => b.published_at!.localeCompare(a.published_at!)).map((r) => {
+    const body = r.body || '', by = body.split('\n').reverse().find((l) => l.startsWith('Made in Compass by '))?.slice('Made in Compass by '.length).trim();
+    return { tag: r.tag_name, url: r.html_url, date: r.published_at!, prs: [...new Set([...body.matchAll(/\(#(\d+)\)/g)].map((m) => +m[1]))], ...(by ? { by } : {}) };
+  });
 }
 
 /** Who merged pull request #n through Compass, and whether its code review was a self-review (REQ-124 AC3): the review
@@ -37,7 +69,9 @@ export function lastPublished(releases: { draft?: boolean; published_at: string 
  *  named fall back to a build record for the same items. No records (sign-in off) → nothing known. */
 export function mergeInfo(n: number, records: RecordLite[]): { by?: string; self: boolean } {
   const item = prItem(n);
-  const merge = records.filter((r) => r.gate === 'merge' && r.items.includes(item)).pop();
+  // The latest merge record (by server time). A record is written before the merge, so an attempt GitHub refused leaves
+  // one behind: a pull request then merged on GitHub reads "Merged by" the person whose attempt failed. A known limit.
+  const merge = records.filter((r) => r.gate === 'merge' && r.items.includes(item)).sort((a, b) => (a.at || '').localeCompare(b.at || '')).pop();
   const reviews = records.filter((r) => r.gate === 'review' && r.items.includes(item));
   const same = (a: string, b: string) => normalizeEmail(a) === normalizeEmail(b);
   const self = reviews.some((rev) => {

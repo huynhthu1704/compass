@@ -42,7 +42,7 @@ export function ReleasePage({ p }: { p: Project }) {
   const text = notes ?? kept ?? data?.draft?.body ?? (data ? draftNotes(data.tag, data.rows) : '');
   const ship = () => run(async () => {
     setLog([]);
-    const t = await publishRelease(p.id, data!, text, (s) => setLog((l) => [...l, s]));
+    const t = await publishRelease(p.id, data!, notes ?? kept, (s) => setLog((l) => [...l, s])); // null: not edited here
     setLog((l) => [...l, `✓ Released ${t}`]); setNotes(null); setKept(null); setTick((n) => n + 1);
     return `Released ${t}`;
   });
@@ -71,6 +71,7 @@ export function ReleasePage({ p }: { p: Project }) {
         {!data && !err && <div className="body-sm t-tertiary">Loading the merged pull requests…</div>}
         {data && !data.live && <div className="body-sm t-secondary">{p.demo ? 'Demo' : 'Local project'} — the list, the notes and the release are simulated from this browser's data.</div>}
         {data?.recordsFailed && <div className="body-sm t-danger">The approval records could not be read: who merged each change is not shown.</div>}
+        {data?.tagMissing && <div className="body-sm t-danger">The tag of {data.tagMissing} is gone from GitHub: everything merged is listed. Check that nothing was released already.</div>}
         {data?.cut && <div className="body-sm t-danger">More than 1000 pull requests or commits since the last release: the list may be incomplete.</div>}
         {nothing && <div className="body-sm t-tertiary">{NOTHING_TO_RELEASE}</div>}
         {data?.rows.map((r) => (
@@ -105,7 +106,12 @@ export function ReleasePage({ p }: { p: Project }) {
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <section className="card pad-xl stack gap-sm">
           <h2 className="h3">Releases</h2>
-          {p.releases.length ? p.releases.map((r) => (
+          {/* A GitHub project reads its history from GitHub, so a release published on another device shows here too, with
+              its Override badge from the audit line at the end of the notes (REQ-129). The demo and local projects keep theirs. */}
+          {data?.history ? (data.history.length ? data.history.map((r) => (
+            <div key={r.tag} className="row gap-sm"><Badge tone="success">{r.tag}</Badge><span className="body-sm grow">{r.prs.map((n) => `#${n}`).join(', ') || '—'}</span><OverrideBadge by={r.by} /><span className="mono-sm t-tertiary">{ago(r.date)}</span><a className="btn ghost sm" href={r.url} target="_blank" rel="noreferrer">↗</a></div>
+          )) : <div className="body-sm t-tertiary">No releases yet.</div>)
+          : p.releases.length ? p.releases.map((r) => (
             <div key={r.tag + r.date} className="row gap-sm"><Badge tone="success">{r.tag}</Badge><span className="body-sm grow">{(r.featureIds || []).join(', ')}{r.featureIds?.length ? ' · ' : ''}{r.prs.filter(Boolean).map((n) => `#${n}`).join(', ') || '—'}</span><OverrideBadge by={r.approvedBy} /><span className="mono-sm t-tertiary">{ago(r.date)}</span>{r.url && <a className="btn ghost sm" href={r.url} target="_blank" rel="noreferrer">↗</a>}</div>
           )) : <div className="body-sm t-tertiary">No releases yet.</div>}
         </section>

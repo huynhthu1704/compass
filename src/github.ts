@@ -150,7 +150,7 @@ export const github = {
   },
   workflowRuns: (t: string, r: RepoRef) => gh<{ workflow_runs: { id: number; name: string; status: string; conclusion: string | null; html_url: string; head_branch: string; created_at: string }[] }>(t, `${rp(r)}/actions/runs?per_page=10`).then((x) => x.workflow_runs),
   /** Releases, newest first; drafts are included for people with push access (REQ-126: the shared draft notes). */
-  releases: (t: string, r: RepoRef) => gh<{ id: number; tag_name: string; name: string; html_url: string; published_at: string | null; draft: boolean; body: string | null }[]>(t, `${rp(r)}/releases?per_page=20`),
+  releases: (t: string, r: RepoRef) => gh<{ id: number; tag_name: string; name: string; html_url: string; published_at: string | null; draft: boolean; body: string | null }[]>(t, `${rp(r)}/releases?per_page=100`),
   /** Publishes a release with its notes, or saves it as a draft (REQ-126 AC3). Tags `tag` on the default branch. */
   createRelease: (t: string, r: RepoRef, tag: string, name: string, body: string, draft = false, target = r.defaultBranch) =>
     gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases`, { method: 'POST', body: JSON.stringify({ tag_name: tag, name, body, target_commitish: target, draft }) }),
@@ -169,7 +169,6 @@ export const github = {
     }
     return { prs: out, cut: true };
   },
-  /** The commit at the head of a branch: the release is tagged there, so the tag holds exactly what was listed. */
   /** The commits after `base` up to `head` (both refs or SHAs), with the date of `base`'s commit. At most 10 pages. */
   async compare(t: string, r: RepoRef, base: string, head: string) {
     type C = { total_commits: number; base_commit: { commit: { committer: { date: string } } }; commits: { sha: string }[] };
@@ -183,6 +182,7 @@ export const github = {
     }
     return { shas, baseDate, cut: shas.length < total };
   },
+  /** The commit at the head of a branch: the release is tagged there, so the tag holds exactly what was listed. */
   branchHead: (t: string, r: RepoRef, branch: string) => gh<{ object: { sha: string } }>(t, `${rp(r)}/git/ref/heads/${encodeURIComponent(branch)}`).then((x) => x.object.sha),
 
   async enablePages(t: string, r: RepoRef) {

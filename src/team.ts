@@ -135,6 +135,13 @@ export function independentReview(comments: { body?: string | null; write?: bool
   return { verdict: headSha && (!sha || !headSha.toLowerCase().startsWith(sha)) ? 'stale' : 'approve', body };
 }
 
+/** Review comments that do not count because GitHub does not give their author write access (bots, readers): the card
+ *  says how many, so a missing verdict is never a silent mystery. */
+export const ignoredReviews = (comments: { body?: string | null; write?: boolean }[]): number => comments.filter((c) => isReviewComment(c.body) && c.write !== true).length;
+export const ignoredText = (n: number) => (n ? `${n} review comment${n === 1 ? '' : 's'} ignored: the author has no write access to the repository` : '');
+/** A pull request closed on GitHub without merging: nothing to review or merge (REQ-124, REQ-125). */
+export const CLOSED_HINT = 'The pull request was closed without merging';
+
 export type CiState = 'green' | 'running' | 'failed';
 /** A pull request's checks: failed when one did not pass, running while one is not finished, else green (as Release;
  *  a repository without checks counts as green). */
@@ -150,13 +157,15 @@ const REVIEW_HINT: Record<Exclude<ReviewVerdict, 'approve'>, string> = {
   missing: 'Waiting for the independent review',
 };
 /** "Approve code review" (REQ-124 AC1, AC2): the role first, then the independent review of the PR head. */
-export function codeReviewButton(x: { gate: { allowed: boolean; hint?: string }; verdict: ReviewVerdict }): Btn {
+export function codeReviewButton(x: { gate: { allowed: boolean; hint?: string }; verdict: ReviewVerdict; closed?: boolean }): Btn {
+  if (x.closed) return { enabled: false, hint: CLOSED_HINT };
   if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
   return x.verdict === 'approve' ? { enabled: true } : { enabled: false, hint: REVIEW_HINT[x.verdict] };
 }
 /** "Merge" (REQ-125 AC2, AC3): the role first, then a code review approved for the current head, then the independent
  *  review still saying APPROVE for that head (a later review can ask for changes), then green CI. */
-export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; reviewApproved: boolean; verdict: ReviewVerdict; ci: CiState }): Btn {
+export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; reviewApproved: boolean; verdict: ReviewVerdict; ci: CiState; closed?: boolean }): Btn {
+  if (x.closed) return { enabled: false, hint: CLOSED_HINT };
   if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
   if (!x.reviewApproved) return { enabled: false, hint: 'Needs an approved code review' };
   if (x.verdict !== 'approve') return { enabled: false, hint: REVIEW_HINT[x.verdict] };
@@ -412,7 +421,7 @@ export function parseApprovedBy(s: string | undefined): { email: string; role: s
 export interface ApprovalEvidence {
   hasBaseline: boolean;
   baseline: BaselineApproval[];
-  records: { items: string[]; gate: string; email: string; role: string }[];
+  records: { items: string[]; gate: string; email: string; role: string; at?: string }[]; // `at`: the server time, ISO
 }
 
 /** Approvals in spec.json that Firebase does not confirm (REQ-038 AC2/AC4): neither in the baseline stored with the
