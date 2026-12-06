@@ -2,7 +2,7 @@
 // and the file row shared with Project settings. Design: compass/design/2026-11-27-project-design-files.md (SCR-3b, SCR-4b).
 import { useEffect, useRef } from 'react';
 import { go } from '../App';
-import { fileName, type DesignFiles } from '../designLinks';
+import { DESIGN_LINKS_HINT, fileName, type DesignFiles } from '../designLinks';
 import type { DesignToolKind } from '../types';
 
 const MARK: Record<DesignToolKind, string> = { figma: 'F', miro: 'M', penpot: 'P', sketch: 'S', other: '↗' };
@@ -71,7 +71,7 @@ export function DesignFilesPanel({ files, admin, settingsPath, featurePreview, o
         {empty ? <p className="body-sm t-secondary">{featurePreview ? "No project design files linked yet. The preview shows this feature's own frame link." : 'No design files linked yet.'}</p> : <FileRows files={files} />}
         {admin
           ? <div><button className="btn secondary sm settings-link" onClick={() => { onClose(); go(settingsPath); }}>Change in Project settings →</button></div>
-          : <p className="body-sm t-tertiary">Only the project admin can change the design files.</p>}
+          : <p className="body-sm t-tertiary">{DESIGN_LINKS_HINT}</p>}
       </div>
     </div>
   );

@@ -1,14 +1,18 @@
 # Design: Project design files — the admin links a Figma file and a Miro board
 
 Status: Approved (by the Product Owner, 2026-11-27, in chat: "approve")
+Changed: 2026-12-06 by ADR-029 (REQ-128, approved design compass/design/2026-12-06-roles-permission-matrix.md, SCR-15):
+the PO and UX also edit the design links, and everyone else reads the hint "Needs the PO, UX or Admin role". Where this
+file says "the admin", read "the project's Admin, a PO or UX on the team, or the super admin (sign-in on); PO or UX
+picked (sign-in off, demo)". The frames below still show the older hint text.
 Requirements: REQ-080 (#78), REQ-081 (#79), REQ-082 (#80)
 Design tool: Figma — section "REQ-080–REQ-082 · Project design files (F-003)" on the page "📐 Feature designs":
 https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=170-978
 
 ## Approach
 A new **Project settings** page, opened from a gear link at the end of the sidebar's project group (ADR-015),
-holds a **Design files** card with two optional links, a Figma file and a Miro board. Only the admin sees edit fields: with sign-in on, the project's Admin or the super admin (Team access, F-015); with
-sign-in off (demo, local use), the PO role picked in the sidebar.
+holds a **Design files** card with two optional links, a Figma file and a Miro board. Only the admin sees edit fields: with sign-in on, the project's Admin, a PO or UX on the team (REQ-128) or the super admin (Team access, F-015); with
+sign-in off (demo, local use), the PO or UX role picked in the sidebar (REQ-128).
 Everyone else sees each link as a row with the tool's mark, the link and **Open ↗**. Each feature's Design page
 drops today's editable "Project design tool" box so the page focuses on the **preview**: the Figma embed (the
 feature's frame link, else the project file) or the Miro live embed. A **Design files** button at the top right, next to
@@ -38,7 +42,7 @@ Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=170-979
 ### SCR-2 · Desktop · Project settings, not the admin — REQ-080
 Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=170-1011
 - Elements: one row per linked tool (mark F/M, "Figma file" / "Miro board", the link, **Open ↗** in a new tab) and
-  the hint "Only the project admin can change the design files."
+  the hint "Needs the PO, UX or Admin role" (REQ-080 AC4 as revised by REQ-128; was "Only the project admin can change the design files.")
 - States: both or one linked.
 
 ### SCR-2b · State · nothing linked — REQ-080, REQ-081
@@ -56,7 +60,7 @@ Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=170-1039
 ### SCR-3b · Desktop · Design files side panel open — REQ-081
 Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=186-111
 - Elements: 420 px panel from the right over a light scrim: title "Design files", ✕, one row per tool with **Open ↗**,
-  "Change in Project settings →" (admin only; others read "Only the project admin can change the design files.").
+  "Change in Project settings →" (admin only; others read "Needs the PO, UX or Admin role", was "Only the project admin can change the design files.").
 - Behaviour: Esc, ✕ or a click outside closes it; focus moves into the panel on open and back to the button on close.
 
 ### SCR-4 · Phone · Design page — REQ-081

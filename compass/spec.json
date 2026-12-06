@@ -2504,7 +2504,7 @@
       "featureId": "F-015",
       "title": "The PO and UX also set the design links on a team project",
       "priority": "Should",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a designer or Product Owner on a team, I want to link the project's Figma file and Miro board myself, so that we do not have to ask an Admin.",
       "ac": [
@@ -3941,7 +3941,7 @@
       "title": "Several roles can be picked on the role screen and in the sidebar, and count everywhere",
       "type": "Automated",
       "status": "Pass",
-      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO, with sign-in off or in the demo\nAnd a design approval without sign-in names UX for BA+UX, PO for PO+QA, UX for PO+UX, the first role (BA) for BA+QA and PO with no role\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
+      "gherkin": "Given the role helpers\nWhen roles are toggled\nThen they are kept in role order without duplicates, and with keepOne the last role cannot be removed\nAnd a browser that saved a single role gets it back as the picked roles\nAnd isDesignAdmin is true for picked roles that include PO or UX (REQ-128), with sign-in off or in the demo\nAnd a design approval without sign-in names UX for BA+UX, PO for PO+QA, UX for PO+UX, the first role (BA) for BA+QA and PO with no role\nAnd the role screen toggles cards with aria-pressed, disables Continue with no role and saves roles\nAnd the sidebar renders a checkbox per role, disables the last ticked one and lists the roles in the demo chip\nAnd App, entering and leaving the demo and signing out read or clear the picked roles"
     },
     {
       "id": "TC-529",
@@ -4287,7 +4287,7 @@
       "id": "ADR-015",
       "date": "2026-11-27",
       "title": "Project design files live on a new Project settings page",
-      "status": "Accepted",
+      "status": "Changed by ADR-029",
       "reqIds": [
         "REQ-080",
         "REQ-081",
@@ -4295,7 +4295,7 @@
       ],
       "context": "The first design put the project's Figma and Miro links on the Feature board; the Product Owner found that page unsuitable for them.",
       "decision": "The Product Owner chose in chat on 2026-11-27: a \"Project settings\" link with a gear icon is added to the sidebar's project group, for every role. Its page holds the \"Design files\" card; only the project admin edits it, others see the links with Open ↗. Follow-up decisions in chat, after Team access (F-015) and REQ-075 reached main: (1) the admin is the project's Admin or the super admin when sign-in is on, and the PO role from the role picker when sign-in is off (demo, local use); (2) Project settings is the last link: after Release, and after Team access's Admin-only Team link, which stays a separate item.",
-      "consequences": "REQ-070, REQ-075 and their tests list Project settings as the last project link. The Admin check is a portal check only: compass/spec.json → designTool lives in the repository, so anyone with GitHub write access can still change it there (Firestore rules never see GitHub commits)."
+      "consequences": "REQ-070, REQ-075 and their tests list Project settings as the last project link. The Admin check is a portal check only: compass/spec.json → designTool lives in the repository, so anyone with GitHub write access can still change it there (Firestore rules never see GitHub commits). Changed on 2026-12-06 by ADR-029 (REQ-128): the PO and UX also edit the design links, with sign-in on (on the team) and off (picked); everyone else reads \"Needs the PO, UX or Admin role\"."
     },
     {
       "id": "ADR-019",
