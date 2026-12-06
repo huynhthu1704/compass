@@ -61,7 +61,7 @@ test('TC-501 (REQ-080, REQ-082): saving writes designTool and keeps old projects
   assert.deepEqual(saveDesignFiles(undefined, { figma: `  ${FIG} `, miro: '' }), { kind: 'figma', url: FIG });
 });
 
-test('TC-502 (REQ-080, REQ-128): the Admin, PO and UX edit; the page shows the hint and the empty state', () => {
+test('TC-502, TC-540 (design-link half) (REQ-080, REQ-128): the Admin, PO and UX edit; the page shows the hint and the empty state', () => {
   const off = (role) => ({ role, signIn: 'off', superAdmin: false, projectRoles: [] });
   for (const r of ['PO', 'UX']) assert.equal(isDesignAdmin(off(r)), true, `sign-in off: ${r} picked edits (REQ-128)`);
   for (const r of ['BA', 'DM', 'Dev', 'QA', 'Ops', undefined]) assert.equal(isDesignAdmin(off(r)), false, `${r} reads only`);
@@ -168,7 +168,7 @@ test('TC-527 (REQ-121 AC1, AC3, AC5): roles toggle in role order, the last one c
   assert.deepEqual(pickedRoles({}), []);
 });
 
-test('TC-527 (REQ-121 AC4): the PO among several picked roles is the design-files admin; the approval names the gate role', async () => {
+test('TC-527 (REQ-121 AC4, REQ-128): a PO or UX among several picked roles edits the design files; the approval names the gate role', async () => {
   const v = (roles, extra = {}) => ({ roles, signIn: 'off', superAdmin: false, projectRoles: [], ...extra });
   assert.equal(isDesignAdmin(v(['BA', 'PO', 'QA'])), true, 'sign-in off: PO among the picked roles');
   assert.equal(isDesignAdmin(v(['BA', 'QA', 'UX'])), true, 'UX among them (REQ-128)');

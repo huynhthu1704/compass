@@ -2486,7 +2486,7 @@
       "featureId": "F-015",
       "title": "Creating, archiving and deleting a feature follow the roles",
       "priority": "Should",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a Product Owner, I want only the people responsible for the backlog to add, archive or delete features, so that work is not lost or added by mistake.",
       "ac": [
@@ -4093,7 +4093,7 @@
       ],
       "title": "Feature and project actions follow the roles",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the action rules\nWhen each role is checked\nThen \"+ New feature\" is allowed for PO, BA and the super admin; archive for PO, DM and the super admin; delete for PO, the project Admin and the super admin\nAnd the design links can be edited by PO, UX, the project Admin and the super admin, and by PO or UX picked with sign-in off\nAnd \"Enable GitHub Pages\" stays for super admins only (REQ-044 AC5)\nAnd each refused action carries its \"Needs the <role> role\" hint, with sign-in on and with the picked roles in the demo"
     },
     {

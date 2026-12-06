@@ -102,6 +102,21 @@ export function gateCheck(gate: Gate, source: GateSource, roles: TeamRole[], sup
   return canPass(gate, roles, source === 'team' && superAdmin) ? { allowed: true } : { allowed: false, hint: gateHint(gate) };
 }
 
+// ---- Feature actions (REQ-127; ADR-029) ---------------------------------------------------------------------------
+
+/** Who may add, archive and delete a feature (REQ-127). Not gates: nothing is recorded in Firebase. They are commits with
+ *  the shared work token, which the Firestore rules never see, so this is the portal's check and the REQ-042 audit line on
+ *  the commit is the trace, not a guarantee. "Admin" is the project's Admin on the team; it cannot be picked. */
+export type FeatureAction = 'new' | 'archive' | 'delete';
+export const FEATURE_ACTION_ROLES: Record<FeatureAction, TeamRole[]> = { new: ['PO', 'BA'], archive: ['PO', 'DM'], delete: ['PO', 'Admin'] };
+export const featureActionHint = (a: FeatureAction) => `Needs the ${FEATURE_ACTION_ROLES[a].join(' or ')} role`;
+/** Team roles (and the super admin) with sign-in on, the picked roles in the demo and with sign-in off, everyone on a
+ *  local project while signed in (no role source), as for the gates (REQ-123). */
+export function featureActionCheck(a: FeatureAction, source: GateSource, roles: TeamRole[], superAdmin = false): { allowed: boolean; hint?: string } {
+  if (source === 'open' || (source === 'team' && superAdmin) || roles.some((r) => FEATURE_ACTION_ROLES[a].includes(r))) return { allowed: true };
+  return { allowed: false, hint: featureActionHint(a) };
+}
+
 /** REQ-129: an approval a super admin gave without a role that owns the gate (approvalBy signs it "(super admin)"). */
 export const isOverride = (approvedBy?: string): boolean => !!approvedBy && /\(super admin\)$/.test(approvedBy.trim());
 
