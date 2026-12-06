@@ -2504,7 +2504,7 @@
       "featureId": "F-015",
       "title": "The PO and UX also set the design links on a team project",
       "priority": "Should",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a designer or Product Owner on a team, I want to link the project's Figma file and Miro board myself, so that we do not have to ask an Admin.",
       "ac": [
