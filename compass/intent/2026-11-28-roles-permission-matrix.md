@@ -49,13 +49,15 @@ the version tag and the release notes only. Undoing a change is a revert PR thro
 | Delete a feature (typed confirmation) | ✅ | – | – | – | – | – | – | ✅ | ✅ |
 | Figma and Miro links (Project settings) | ✅ | – | ✅ | – | – | – | – | ✅ | ✅ |
 | Guardrails and protected paths | – | – | – | – | C | – | E | **A** | ✅ |
-| CI, deploy and GitHub Pages settings | – | – | – | – | C | – | ✅ | – | ✅ |
+| CI, deploy and GitHub Pages settings ³ | – | – | – | – | C | – | C | – | ✅ |
 | Team page: add or remove people, change roles | – | – | – | – | – | – | – | ✅ | ✅ |
 | Make someone a project Admin | – | – | – | – | – | – | – | ✅ | ✅ |
 | Create or import a project | – | – | – | – | – | – | – | – | ✅ |
 | Connections (shared GitHub token, Anthropic key) | – | – | – | – | – | – | – | – | ✅ |
 | See every project | – | – | – | – | – | – | – | – | ✅ |
 | Add or remove super admins | owner account only (REQ-046) |||||||||
+
+³ Revised 2026-12-06 after the independent review of #168 (Product Owner in chat: "Super admins only"): switching GitHub Pages on needs a creator token with Administration, which only super admins keep on their own device (REQ-044 AC5), so it stays with super admins. Release reads merged pull requests from GitHub, the draft notes from a GitHub draft release and "Merged by"/"Self-reviewed" from the Firebase approval records ("GitHub + Firebase"), so every person and device sees the same release.
 
 Admin adds nothing in the pipeline: it is a management role held on top of a pipeline role.
 
@@ -105,7 +107,7 @@ place for merging or releasing on its own.
 - REQ-125 — A developer merges a reviewed pull request whose CI is green, and the merge goes live
 - REQ-126 — Release tags the merged changes and writes their release notes, without merging
 - REQ-127 — Creating, archiving and deleting a feature follow the roles
-- REQ-128 — UX also sets the design links, and Ops switches GitHub Pages on
+- REQ-128 — The PO and UX also set the design links on a team project
 - REQ-129 — A super admin who passes a gate without its role is marked as an override
 
 Decision: ADR-029. Updated to match: REQ-033 AC1, REQ-040 AC3, REQ-080 AC2.

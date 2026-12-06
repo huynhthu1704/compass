@@ -1,6 +1,7 @@
 # Design: One roles and permission matrix (code review, merge, release, demo roles, actions)
 
 Status: Approved (by the Product Owner, 2026-12-06, in chat: "approve the design")
+Revised: 2026-12-06 after the independent review of #168 (GitHub Pages stays with super admins; Release reads from GitHub and Firebase), approved by the Product Owner in chat
 Requirements: REQ-122, REQ-123, REQ-124, REQ-125, REQ-126, REQ-127, REQ-128, REQ-129
 Intent: [compass/intent/2026-11-28-roles-permission-matrix.md](../intent/2026-11-28-roles-permission-matrix.md) · decision ADR-029
 Design tool: [Figma · F-015 section](https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=98-704) (screens SCR-12 … SCR-15, below SCR-11)
@@ -39,19 +40,21 @@ blue). The same cards and hints are used on real projects and in the demo; only 
 ### SCR-14 · Desktop · Release: merged changes only — REQ-126, REQ-124, REQ-128
 - Purpose: a DM or PO releases what is already merged: version tag and release notes, no merging.
 - Elements: "Release" with "next v1.3.0"; one card per merged change (feature, REQ ids, "Merged PR #42 · live since …",
-  "Merged by …", Self-reviewed badge where it applies); "Release notes · draft" with "Edit notes" (DM, PO, Ops);
-  "Release v1.3.0" ("Tags v1.3.0 on GitHub and publishes the release notes. Nothing is merged here."); "Live site" with
-  "Switch GitHub Pages on" for Ops and super admins; blue notice listing pull requests not merged yet.
+  "Merged by …" or "Merged on GitHub", Self-reviewed badge where it applies); "Release notes · draft" with "Edit notes"
+  (DM, PO, Ops); "Release v1.3.0" ("Tags v1.3.0 on GitHub and publishes the release notes. Nothing is merged here.");
+  "Live site": "Ask a super admin to switch on GitHub Pages" (only super admins get "Enable GitHub Pages", REQ-044 AC5);
+  blue notice naming the open pull requests not merged yet.
+- Data: merged pull requests since the last tag come from GitHub, the draft notes are a GitHub draft release, and
+  "Merged by" / Self-reviewed come from the Firebase approval records, so every person and device sees the same page.
 - States: Ops → can edit notes, release button "Needs the DM or PO role" · nothing merged since the last release →
-  "Nothing to release yet — merge a reviewed pull request first" · no creator token on this device (Ops or super admin)
-  → "Add a creator token on Connections" under the Pages button · other roles → Pages button "Needs the Ops role".
+  "Nothing to release yet — merge a reviewed pull request first", release disabled · merged directly on GitHub →
+  "Merged on GitHub", no badge · demo or local project → simulated from this browser's data, as today.
 - Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=420-102
 
 ### SCR-15 · Desktop · Feature and project actions follow roles — REQ-127, REQ-128
 - Purpose: a person with BA and UX sees which feature and project actions their roles allow.
 - Elements: action cards "+ New feature" (PO, BA), "Archive feature" (PO, DM), "Delete feature" (PO, Admin; the typed
-  confirmation of REQ-016 stays), "Design files · Project settings" ("Save links", PO, UX, Admin), "Switch GitHub Pages
-  on" (Ops); blue notice: these are limited in the portal, the commits carry "Made in Compass by …" (REQ-042).
+  confirmation of REQ-016 stays), "Design files · Project settings" ("Save links", PO, UX, Admin, super admin); blue notice: these are limited in the portal, the commits carry "Made in Compass by …" (REQ-042).
 - States: on the real pages the buttons sit where they are today (Feature board header, feature page header, Project
   settings card, Release page header) and show the same disabled hint · super admin → all enabled · design links for
   other roles → read-only.
@@ -62,7 +65,8 @@ blue). The same cards and hints are used on real projects and in the demo; only 
   button; badges wrap onto their own line. Same pattern as the approved phone screens SCR-5 and SCR-6.
 - **Accessibility:** a disabled button keeps its hint as `aria-describedby` (as in SCR-4), so a screen reader says why;
   badges are text, not colour only ("Self-reviewed", "Override").
-- **Where the rule is enforced:** gate approvals (including the new review and merge gates) are refused by the Firestore
-  rules; feature actions and merging are commits made with the shared work token, so the portal disables the buttons
-  and the REQ-042 line is the trace (ADR-029).
+- **Where the rule is enforced:** gate approval records (including the new code review and merge records) are refused by
+  the Firestore rules; the GitHub merge itself and the feature actions are calls made with the shared work token, which
+  Firestore never sees, so the portal checks the conditions and disables the buttons, and the REQ-042 line and the
+  "Merged on GitHub" label are the trace, not a guarantee (ADR-029).
 - The approved F-015 design (`compass/design/F-015.md`) is unchanged; these screens extend it.

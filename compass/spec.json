@@ -1107,7 +1107,7 @@
             ],
             "states": [
               "Super admin → every gate enabled",
-              "Demo mode → gates as today, approvedBy unchanged",
+              "Demo mode → gates follow the picked demo roles (REQ-123, ADR-029; replaces \"gates as today\"), approvedBy unchanged",
               "Firestore refuses the approval record → red notice, nothing committed",
               "Approval in neither the baseline (approvals that existed when the team was created) nor a Firebase record → Unconfirmed badge, whatever date it claims"
             ],
@@ -2137,9 +2137,9 @@
       "story": "As the project admin, I want to set the project's Figma file and Miro board once on the project's settings page, so that everyone on the project works from the right design files.",
       "ac": [
         "Given a project is open\nWhen I look at the sidebar\nThen the project group ends with a \"Project settings\" link with a gear icon, for every role: after Release, and after the Admin-only Team link once Team access adds it (ADR-015); it opens the Project settings page",
-        "Given I am the project admin: with sign-in on, the project's Admin, a UX on the team (REQ-128, ADR-029) or the super admin; with sign-in off (demo or local use), the PO or UX role picked in the sidebar\nWhen I open Project settings\nThen a \"Design files\" card shows a Figma file field and a Miro board field, both optional, and I can save, change or clear each one; the saved links are written to compass/spec.json → designTool",
+        "Given I am the project admin: with sign-in on, the project's Admin, a PO or UX on the team (REQ-128, ADR-029) or the super admin; with sign-in off (demo or local use), the PO or UX role picked in the sidebar\nWhen I open Project settings\nThen a \"Design files\" card shows a Figma file field and a Miro board field, both optional, and I can save, change or clear each one; the saved links are written to compass/spec.json → designTool",
         "Given I enter a Figma link that is not an https link on figma.com or www.figma.com to a design, file, proto or board, or a Miro link that is not an https://miro.com/app/board/ link\nWhen I save\nThen the field shows an error naming the link expected and nothing is saved",
-        "Given I am not the project admin (with sign-in on: not the project's Admin nor the super admin; with sign-in off: a role other than PO)\nWhen I open Project settings\nThen the \"Design files\" card shows the linked files with an \"Open ↗\" button each, no edit fields, and the hint \"Only the project admin can change the design files\""
+        "Given I am not the project admin (with sign-in on: not the project's Admin, PO or UX, nor the super admin; with sign-in off: neither PO nor UX picked)\nWhen I open Project settings\nThen the \"Design files\" card shows the linked files with an \"Open ↗\" button each, no edit fields, and the hint \"Needs the PO, UX or Admin role\""
       ],
       "design": "compass/design/2026-11-27-project-design-files.md"
     },
@@ -2400,7 +2400,8 @@
         "Given the gate rules: intent → PO; requirements → PO or BA; design → UX or PO; test cases → QA; build → Dev; code review → Dev; merge → Dev; release → DM or PO; team → Admin\nWhen a person opens a gate that none of their roles owns\nThen its button is disabled with the hint \"Needs the <role> role\" (e.g. \"Needs the DM or PO role\"); this replaces the gate list of REQ-033 AC1",
         "Given a person with several roles (e.g. QA and Dev)\nWhen they open the test-case, build, code review and merge gates\nThen all four are enabled, and the intent, design and release gates are disabled",
         "Given a person who is not the super admin and whose roles do not own a gate\nWhen an approval record for that gate is written to Firestore\nThen the Firestore rules refuse it, the portal shows \"Not allowed for your roles\" and nothing is committed; gateRoles() in firestore.rules equals GATE_ROLES in src/team.ts, including the new review and merge gates",
-        "Given an approval of a gate the person owns\nWhen it is saved\nThen approvedBy names the role that owns the gate (REQ-036), e.g. \"dev@example.com (Dev)\" for a code review"
+        "Given an approval of a gate the person owns\nWhen it is saved\nThen approvedBy names the role that owns the gate (REQ-036), e.g. \"dev@example.com (Dev)\" for a code review",
+        "Given an agent run waiting for approval\nWhen its gate is looked up (gateForAgent)\nThen ideation → intent, requirements → requirements, design → design, test design → test cases, coding → build, review → code review and release → release"
       ],
       "approvedBy": "the Product Owner (in chat)",
       "approvedAt": "2026-12-03T00:00:00.000Z",
@@ -2417,7 +2418,7 @@
       "ac": [
         "Given the demo, or Compass with sign-in off, and the picked role QA\nWhen the person opens the requirements, design, test-case and release gates\nThen only the test-case gate is enabled; the others are disabled with the same \"Needs the <role> role\" hints as on a real team (REQ-122); this replaces \"gates are open\" for the demo and sign-in off (REQ-040 AC3 still holds: nothing is read from or written to Firebase or GitHub in the demo)",
         "Given the person ticks or unticks a role in the sidebar roles control (REQ-121)\nWhen the page is shown\nThen every gate on it is enabled or disabled for the new roles at once, without a reload",
-        "Given the demo, or sign-in off\nWhen the person passes a gate they own\nThen it works as today, no approval record is written, and approvedBy names the picked role that owns the gate",
+        "Given the demo, or sign-in off\nWhen the person passes a gate they own\nThen no approval record is written and approvedBy keeps today's value (REQ-036 AC3), including the design approval naming the picked role that owns it (REQ-121 AC4)",
         "Given the picked roles\nWhen the person opens a page with feature or project actions (REQ-127, REQ-128)\nThen those actions follow the picked roles in the same way"
       ],
       "approvedBy": "the Product Owner (in chat)",
@@ -2435,7 +2436,7 @@
       "ac": [
         "Given a coding run whose pull request is open\nWhen a person with the Dev role (or the super admin) opens it\nThen they see the review agent's scorecard and the PR's \"## Independent review\" comment (compass/REVIEW.md) and a \"Approve code review\" button; for everyone else the button is disabled with \"Needs the Dev role\"",
         "Given the independent review says CHANGES NEEDED\nWhen the developer looks at the button\nThen it is disabled with \"The independent review asks for changes\"",
-        "Given the developer who started the build (REQ-036 \"Started by\") approves its code review\nWhen the approval is saved\nThen it is allowed, and the run and the Release page show a \"Self-reviewed\" badge next to it",
+        "Given the developer who started the build approves its code review (the same email on the build and the code review approval records in Firebase, REQ-037)\nWhen the approval is saved\nThen it is allowed, and the run and the Release page show a \"Self-reviewed\" badge next to it, on every device",
         "Given sign-in is off or the demo is open\nWhen the code review is approved\nThen no \"Self-reviewed\" badge is shown, because no person is recorded as the one who started the build"
       ],
       "approvedBy": "the Product Owner (in chat)",
@@ -2454,7 +2455,8 @@
         "Given a coding run whose code review is approved (REQ-124) and whose pull request checks are green\nWhen a person with the Dev role (or the super admin) clicks \"Merge\"\nThen Compass records the merge approval, squash-merges the pull request and marks its requirements Done; the merge deploys to GitHub Pages as today (AGENTS.md step 8)",
         "Given the code review is not approved, or CI is not green\nWhen the person looks at \"Merge\"\nThen it is disabled with \"Needs an approved code review\" or \"Waiting for green CI\"",
         "Given the person has no Dev role and is not the super admin\nWhen they look at \"Merge\"\nThen it is disabled with \"Needs the Dev role\"",
-        "Given the demo or a local project\nWhen the person merges\nThen the merge is simulated, as release merges are today"
+        "Given the demo or a local project\nWhen the person merges\nThen the merge is simulated, as release merges are today",
+        "Given the merge is a GitHub call made with the shared work token, which the Firestore rules never see\nWhen a pull request is merged\nThen the approved code review and green CI are checked by the portal before merging and the Firestore rules refuse a merge record from someone without the Dev role; a pull request merged directly on GitHub has no merge record and is shown as \"Merged on GitHub\" on Release (REQ-126); this is the trace, not a guarantee"
       ],
       "approvedBy": "the Product Owner (in chat)",
       "approvedAt": "2026-12-03T00:00:00.000Z",
@@ -2469,9 +2471,11 @@
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a Delivery Manager or Product Owner, I want a release to name a version and tell people what changed, so that the release is a record of what went live rather than the step that makes it go live.",
       "ac": [
-        "Given changes merged since the last release (REQ-125)\nWhen a DM or PO (or the super admin) opens the Release page\nThen \"Ready to release\" lists those merged changes, and pull requests that are not merged yet are not listed",
-        "Given the person selects merged changes and confirms the release\nWhen it runs\nThen Compass tags vX.Y.Z on GitHub and publishes release notes; it no longer merges pull requests",
-        "Given a person with the Ops role\nWhen the release is shown\nThen they can edit the draft release notes before the DM or PO confirms, but the release button stays disabled with \"Needs the DM or PO role\""
+        "Given pull requests merged into main since the last release tag\nWhen a DM or PO (or anyone on the team) opens Release\nThen \"Ready to release\" lists them, read from GitHub, so every person and device sees the same list; each shows \"Merged by <email> (Dev)\" and the \"Self-reviewed\" badge from the Firebase approval records (REQ-037, REQ-124); a pull request merged on GitHub without a Compass merge record shows \"Merged on GitHub\"",
+        "Given open pull requests of Compass coding runs\nWhen Release is shown\nThen they are not listed for release, and a notice names them with \"Not merged yet: a Dev merges it after the code review (REQ-125)\"",
+        "Given the next version\nWhen DM, PO or Ops edits the release notes\nThen the draft is saved as a GitHub draft release for that version, so everyone on the team sees and edits the same draft; for Ops the release button stays disabled with \"Needs the DM or PO role\"",
+        "Given the person selects merged changes and confirms the release (DM or PO, or the super admin)\nWhen it runs\nThen Compass records the release approval, tags vX.Y.Z and publishes the draft release with its notes; it never merges a pull request",
+        "Given nothing was merged since the last release tag\nWhen Release is shown\nThen it says \"Nothing to release yet — merge a reviewed pull request first\" and the release button is disabled; in the demo or a local project the list, notes and release are simulated from this browser's data, as today"
       ],
       "approvedBy": "the Product Owner (in chat)",
       "approvedAt": "2026-12-03T00:00:00.000Z",
@@ -2498,14 +2502,14 @@
     {
       "id": "REQ-128",
       "featureId": "F-015",
-      "title": "UX also sets the design links, and Ops switches GitHub Pages on",
+      "title": "The PO and UX also set the design links on a team project",
       "priority": "Should",
       "status": "Approved",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
-      "story": "As a designer, I want to link the project's Figma file and Miro board myself; as Ops, I want to switch the live site on, so that each of us can do our own part without asking an Admin.",
+      "story": "As a designer or Product Owner on a team, I want to link the project's Figma file and Miro board myself, so that we do not have to ask an Admin.",
       "ac": [
-        "Given Project settings → Design files\nWhen a person with the UX role opens it\nThen they can save, change or clear the Figma and Miro links, as the project's Admin, the super admin and the PO can (REQ-080); everyone else sees the links read-only",
-        "Given the Release page of a project without a live site\nWhen a person with the Ops role, or the super admin, looks at \"Switch GitHub Pages on\"\nThen it is enabled; it still uses the creator token (REQ-044), and without one on this device it says so; for other roles it is disabled with \"Needs the Ops role\""
+        "Given Project settings → Design files\nWhen a person with the PO or UX role (with sign-in on: on the team; with sign-in off: picked) opens it\nThen they can save, change or clear the Figma and Miro links, as the project's Admin and the super admin can (REQ-080 AC2); everyone else sees the links read-only with \"Needs the PO, UX or Admin role\" (REQ-080 AC4)",
+        "Given a project whose GitHub Pages is off\nWhen anyone opens Release\nThen switching GitHub Pages on stays as REQ-044 AC5: only super admins see \"Enable GitHub Pages\", which uses their creator token on their device, and everyone else, Ops included, sees \"Ask a super admin to switch on GitHub Pages\" (ADR-029, revised 2026-12-06)"
       ],
       "approvedBy": "the Product Owner (in chat)",
       "approvedAt": "2026-12-03T00:00:00.000Z",
@@ -3698,10 +3702,10 @@
         "REQ-080",
         "REQ-081"
       ],
-      "title": "Only the admin role can edit the design files",
+      "title": "Only PO, UX, Admin and the super admin can edit the design files",
       "type": "Manual",
       "status": "Not run",
-      "gherkin": "Given a project with a Figma file and a Miro board linked\nWhen, with sign-in off, I pick the PO role and open Project settings from the sidebar, then pick the BA role; and, with sign-in on, I open it as the project's Admin, as the super admin and as a member with only the PO role; and I open a feature's Design page each time\nThen the sidebar shows \"Project settings\" last for every role; PO with sign-in off, the Admin and the super admin get the edit fields and Save; BA with sign-in off and the PO-only member with sign-in on see both links with Open ↗, no fields and the hint \"Only the project admin can change the design files\"; the Design page's \"Design files\" panel never has edit fields and shows \"Change in Project settings →\" only to the admin"
+      "gherkin": "Given a project with a Figma file and a Miro board linked\nWhen, with sign-in off, I pick the PO role, then UX, then BA, and open Project settings from the sidebar; and, with sign-in on, I open it as the project's Admin, as the super admin, as a member with only the PO role, as a member with only UX and as a member with only BA; and I open a feature's Design page each time\nThen the sidebar shows \"Project settings\" last for every role; PO and UX (sign-in off or on), the Admin and the super admin get the edit fields and Save; BA sees both links with Open ↗, no fields and the hint \"Needs the PO, UX or Admin role\"; the Design page's \"Design files\" panel never has edit fields and shows \"Change in Project settings →\" only to those who can edit"
     },
     {
       "id": "TC-503",
@@ -4007,7 +4011,7 @@
       "title": "Each gate is owned by the roles in the matrix, with review and merge gates",
       "type": "Automated",
       "status": "Not run",
-      "gherkin": "Given GATE_ROLES and canPass in src/team.ts\nWhen each role (PO, BA, UX, QA, Dev, DM, Ops, Admin) is checked against each gate\nThen intent → PO; requirements → PO or BA; design → UX or PO; tests → QA; build, review and merge → Dev; release → DM or PO; team → Admin\nAnd QA + Dev pass tests, build, review and merge but not intent, design or release\nAnd gateHint gives \"Needs the DM or PO role\" for release and approvalBy names the owning role"
+      "gherkin": "Given GATE_ROLES and canPass in src/team.ts\nWhen each role (PO, BA, UX, QA, Dev, DM, Ops, Admin) is checked against each gate\nThen intent → PO; requirements → PO or BA; design → UX or PO; tests → QA; build, review and merge → Dev; release → DM or PO; team → Admin\nAnd QA + Dev pass tests, build, review and merge but not intent, design or release\nAnd gateHint gives \"Needs the DM or PO role\" for release and approvalBy names the owning role\nAnd gateForAgent maps the review agent to the code review gate and the coding agent to build"
     },
     {
       "id": "TC-533",
@@ -4027,7 +4031,7 @@
       "title": "In the demo and with sign-in off, gates follow the picked roles",
       "type": "Automated",
       "status": "Not run",
-      "gherkin": "Given gateState for a demo project, a local project and sign-in off\nWhen the picked roles are [QA], then [PO, BA]\nThen with QA only the tests gate is allowed and the others carry \"Needs the <role> role\"\nAnd with PO and BA the intent and requirements gates are allowed and tests, build and release are not\nAnd no approval record is written and approvedBy names the picked role that owns the gate"
+      "gherkin": "Given gateState for a demo project, a local project and sign-in off\nWhen the picked roles are [QA], then [PO, BA]\nThen with QA only the tests gate is allowed and the others carry \"Needs the <role> role\"\nAnd with PO and BA the intent and requirements gates are allowed and tests, build and release are not\nAnd no approval record is written and approvedBy keeps today's value"
     },
     {
       "id": "TC-535",
@@ -4075,21 +4079,22 @@
       "reqIds": [
         "REQ-126"
       ],
-      "title": "Release tags merged changes and publishes release notes, without merging",
+      "title": "Release lists the team's merged changes from GitHub, shares the draft notes, and never merges",
       "type": "Manual",
       "status": "Not run",
-      "gherkin": "Given a live project with two merged changes and one open pull request since the last release\nWhen a DM opens Release\nThen only the two merged changes are listed\nAnd an Ops person can edit the draft notes but the release button says \"Needs the DM or PO role\" for them\nAnd when the DM releases, a vX.Y.Z tag and release notes appear on GitHub and no pull request is merged"
+      "gherkin": "Given a live project where a Dev merged two pull requests through Compass on their own device, one pull request was merged directly on GitHub and one is still open, since the last release tag\nWhen a DM opens Release on a different device\nThen the three merged pull requests are listed, two with \"Merged by <email> (Dev)\" (and \"Self-reviewed\" where it applies) and one with \"Merged on GitHub\", and a notice names the open one\nAnd an Ops person edits the draft notes on a third device, the DM sees the same draft, and the release button says \"Needs the DM or PO role\" for the Ops person\nAnd when the DM releases, the vX.Y.Z tag and the published release with those notes appear on GitHub and no pull request is merged\nAnd with nothing merged since the tag, Release says \"Nothing to release yet — merge a reviewed pull request first\""
     },
     {
       "id": "TC-540",
       "reqIds": [
+        "REQ-123",
         "REQ-127",
         "REQ-128"
       ],
       "title": "Feature and project actions follow the roles",
       "type": "Automated",
       "status": "Not run",
-      "gherkin": "Given the action rules\nWhen each role is checked\nThen \"+ New feature\" is allowed for PO, BA and the super admin; archive for PO, DM and the super admin; delete for PO, the project Admin and the super admin\nAnd the design links can be edited by PO, UX, the project Admin and the super admin\nAnd \"Switch GitHub Pages on\" is allowed for Ops and the super admin\nAnd each refused action carries its \"Needs the <role> role\" hint, with sign-in on and with the picked roles in the demo"
+      "gherkin": "Given the action rules\nWhen each role is checked\nThen \"+ New feature\" is allowed for PO, BA and the super admin; archive for PO, DM and the super admin; delete for PO, the project Admin and the super admin\nAnd the design links can be edited by PO, UX, the project Admin and the super admin, and by PO or UX picked with sign-in off\nAnd \"Enable GitHub Pages\" stays for super admins only (REQ-044 AC5)\nAnd each refused action carries its \"Needs the <role> role\" hint, with sign-in on and with the picked roles in the demo"
     },
     {
       "id": "TC-541",
@@ -4097,10 +4102,10 @@
         "REQ-127",
         "REQ-128"
       ],
-      "title": "Feature buttons, design links and GitHub Pages follow the roles on screen",
+      "title": "Feature buttons and design links follow the roles on screen",
       "type": "Manual",
       "status": "Not run",
-      "gherkin": "Given a live project with a BA, a UX, an Ops and a DM on the team\nWhen each opens the Feature board, a feature page, Project settings and Release\nThen the BA can add a feature but not archive or delete it; the DM can archive but not delete; the UX can save the Figma and Miro links; the Ops sees \"Switch GitHub Pages on\" enabled (and told when no creator token is on the device)\nAnd every disabled button shows its hint, on a phone and in the dark theme"
+      "gherkin": "Given a live project with a BA, a UX, an Ops and a DM on the team\nWhen each opens the Feature board, a feature page and Project settings\nThen the BA can add a feature but not archive or delete it; the DM can archive but not delete; the UX can save the Figma and Miro links and the BA, Ops and DM see them read-only; the Ops sees \"Ask a super admin to switch on GitHub Pages\" on Release\nAnd every disabled button shows its hint, on a phone and in the dark theme"
     }
   ],
   "decisions": [
@@ -4450,8 +4455,8 @@
         "REQ-129"
       ],
       "context": "The role picked in the demo or with sign-in off changed almost nothing (every gate was open there), Ops and Admin could approve nothing, only the coding gate covered a code review, any team member could delete a feature, and Release both merged and tagged.",
-      "decision": "The Product Owner approved the matrix in compass/intent/2026-11-28-roles-permission-matrix.md in chat on 2026-11-28: code review stays with developers; developers merge the pull request; a merge stays live and Release becomes the version tag and release notes only (\"the current project is built as experiment, no need for over complicated workflow\"). No Viewer role, acceptance gate or rollback gate.",
-      "consequences": "GATE_ROLES and the Firestore gateRoles() gain the review and merge gates. When REQ-122 … REQ-129 are approved, REQ-033 AC1, REQ-040 AC3, REQ-080 AC2 and the Release page (merging) are updated to match. Rules on commits made with the shared work token (deleting, archiving) are enforced by the portal only, with the REQ-042 audit line as the trace."
+      "decision": "The Product Owner approved the matrix in compass/intent/2026-11-28-roles-permission-matrix.md in chat on 2026-11-28: code review stays with developers; developers merge the pull request; a merge stays live and Release becomes the version tag and release notes only (\"the current project is built as experiment, no need for over complicated workflow\"). No Viewer role, acceptance gate or rollback gate. Revised on 2026-12-06 after the independent review of #168, by the Product Owner in chat: switching GitHub Pages on stays with super admins (\"Super admins only\", REQ-044 AC5), and Release reads merged pull requests from GitHub, draft notes from a GitHub draft release and \"Merged by\"/\"Self-reviewed\" from the Firebase approval records (\"GitHub + Firebase\").",
+      "consequences": "GATE_ROLES and the Firestore gateRoles() gain the review and merge gates; gateForAgent maps the review agent to the code review gate. REQ-033 AC1, REQ-040 AC3, REQ-080 AC2/AC4 and TC-502 are updated to match. Gate approvals (including code review and merge records) are refused by the Firestore rules; the GitHub merge itself, deleting and archiving are commits or calls made with the shared work token, which Firestore never sees: the portal checks the conditions and disables the buttons, and the REQ-042 audit line and the \"Merged on GitHub\" label are the trace, not a guarantee."
     }
   ]
 }
