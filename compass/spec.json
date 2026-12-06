@@ -2393,7 +2393,7 @@
       "featureId": "F-015",
       "title": "Each gate is owned by the roles in the permission matrix, with code review and merge as gates of their own",
       "priority": "Must",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a team member, I want each approval to belong to the role whose job it is, so that the person who approves a step is the one who can judge it.",
       "ac": [
@@ -2412,7 +2412,7 @@
       "featureId": "F-015",
       "title": "In the demo and with sign-in off, the gates follow the picked roles",
       "priority": "Must",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As someone trying Compass, I want the roles I pick to change what I can approve, so that I can see what each role does on a real team.",
       "ac": [
@@ -2520,7 +2520,7 @@
       "featureId": "F-015",
       "title": "A super admin who passes a gate without its role is marked as an override",
       "priority": "Could",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a Product Owner, I want to see when a super admin approved a step none of their roles owns, so that overrides are visible when we read the history.",
       "ac": [
