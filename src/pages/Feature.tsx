@@ -37,10 +37,16 @@ export function FeaturePage({ p, fid }: { p: Project; fid: string }) {
       <div><Button variant="ghost" size="sm" onClick={() => go(`/p/${p.id}`)}>← Feature board</Button></div>
       <PageHead over={`${p.name} · ${f.id}${f.archived ? ' · archived' : ''}`} title={f.name} sub={f.idea.intent || 'No business intent yet.'}
         right={<>
-          {(!archive.allowed || !del.allowed) && <span id="feature-actions-hint" className="body-sm t-tertiary">{[!archive.allowed && archive.hint, !del.allowed && del.hint].filter(Boolean).join(' · ')}</span>}
-          <Button size="sm" variant="ghost" disabled={!archive.allowed} aria-describedby={archive.allowed ? undefined : 'feature-actions-hint'}
-            onClick={() => featureActionState(p, 'archive').allowed && setF({ archived: !f.archived })}>{f.archived ? 'Unarchive' : 'Archive feature'}</Button>
-          <Button size="sm" variant="danger" disabled={!del.allowed} aria-describedby={del.allowed ? undefined : 'feature-actions-hint'} onClick={() => setDeleting(true)}>Delete feature</Button>
+          {/* SCR-15: each hint sits under its own button. */}
+          <span className="stack gap-xs" style={{ alignItems: 'flex-end' }}>
+            <Button size="sm" variant="ghost" disabled={!archive.allowed} aria-describedby={archive.allowed ? undefined : 'archive-hint'}
+              onClick={() => featureActionState(p, 'archive').allowed && setF({ archived: !f.archived })}>{f.archived ? 'Unarchive' : 'Archive feature'}</Button>
+            {!archive.allowed && <span id="archive-hint" className="body-sm t-tertiary">{archive.hint}</span>}
+          </span>
+          <span className="stack gap-xs" style={{ alignItems: 'flex-end' }}>
+            <Button size="sm" variant="danger" disabled={!del.allowed} aria-describedby={del.allowed ? undefined : 'delete-hint'} onClick={() => setDeleting(true)}>Delete feature</Button>
+            {!del.allowed && <span id="delete-hint" className="body-sm t-tertiary">{del.hint}</span>}
+          </span>
         </>} />
       {deleting && <DeleteFeatureDialog p={p} fid={fid} onClose={() => setDeleting(false)} />}
 

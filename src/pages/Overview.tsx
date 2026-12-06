@@ -81,7 +81,7 @@ export function OverviewPage({ p }: { p: Project }) {
           <Field label="Idea / business outcome" help="One feature = one outcome. The Ideation agent turns it into a brief you approve."><textarea className="textarea" autoFocus value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="e.g. Let friends comment on a shared trip so more travellers come back weekly" /></Field>
           <Field label="Short name (optional)"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Trip comments" /></Field>
           <div className="row gap-sm">
-            <Button variant="accent" disabled={idea.trim().length < 8} onClick={() => { const id = createFeature(p, idea, name); setAdding(false); setIdea(''); setName(''); go(`/p/${p.id}/f/${id}/idea`); }}>Create & shape idea</Button>
+            <Button variant="accent" disabled={idea.trim().length < 8} onClick={() => run(async () => { const id = createFeature(p, idea, name); setAdding(false); setIdea(''); setName(''); go(`/p/${p.id}/f/${id}/idea`); })}>Create & shape idea</Button>
             <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         </section>
@@ -96,7 +96,9 @@ export function OverviewPage({ p }: { p: Project }) {
           </div>
         </div>
         {!feats.length ? (
-          <button className="action-card recommended" onClick={() => setAdding(true)} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">Add your first feature</div><div className="t-secondary">Each feature runs through Idea → Requirements → Test cases → Build → Release on its own, so several can move in parallel.</div></button>
+          // REQ-127 AC1: the empty board's call to action follows the same rule as "+ New feature".
+          <button className="action-card recommended" disabled={!add.allowed} aria-describedby={add.allowed ? undefined : 'first-feature-hint'} onClick={() => setAdding(true)} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">Add your first feature</div><div className="t-secondary">Each feature runs through Idea → Requirements → Test cases → Build → Release on its own, so several can move in parallel.</div>
+            {!add.allowed && <div id="first-feature-hint" className="body-sm t-tertiary">{add.hint}</div>}</button>
         ) : (
           <div className="kanban">
             {COLUMNS.map((c) => {

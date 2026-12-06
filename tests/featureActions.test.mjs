@@ -33,11 +33,16 @@ test('TC-540 (REQ-127, REQ-044 AC5): each page disables its button with the hint
   assert.match(overview, /useFeatureAction\(p, 'new'\)/);
   assert.match(overview, /disabled=\{!add\.allowed\} aria-describedby=\{add\.allowed \? undefined : 'new-feature-hint'\}[\s\S]*?>\+ New feature</);
   assert.match(overview, /if \(!featureActionState\(p, 'new'\)\.allowed\) throw new Error\(NOT_ALLOWED\)/, 'createFeature refuses too');
+  assert.match(overview, /onClick=\{\(\) => run\(async \(\) => \{ const id = createFeature\(/, 'the refusal is shown, not lost in the console');
+  assert.match(overview, /className="action-card recommended" disabled=\{!add\.allowed\} aria-describedby=\{add\.allowed \? undefined : 'first-feature-hint'\}/, 'the empty board\'s "Add your first feature" too');
+  assert.equal([...overview.matchAll(/setAdding\(true\)/g)].length, 2, 'no other way to open the form');
   const feature = read('src/pages/Feature.tsx');
   assert.match(feature, /useFeatureAction\(p, 'archive'\), del = useFeatureAction\(p, 'delete'\)/);
   assert.match(feature, /disabled=\{!archive\.allowed\}[\s\S]*?featureActionState\(p, 'archive'\)\.allowed && setF/);
-  assert.match(feature, /disabled=\{!del\.allowed\}[\s\S]*?>Delete feature</);
+  assert.match(feature, /disabled=\{!del\.allowed\} aria-describedby=\{del\.allowed \? undefined : 'delete-hint'\}[\s\S]*?>Delete feature</);
+  assert.match(feature, /id="archive-hint"/); assert.match(feature, /id="delete-hint"/);
   const dialog = read('src/components/DeleteFeatureDialog.tsx');
+  assert.match(dialog, /aria-describedby=\{allowed\.allowed \? undefined : 'delete-role-hint'\}/);
   assert.match(dialog, /canConfirmDelete\(typed, fid\) && !busy && !needsGitHub && allowed\.allowed/, 'the typed confirmation stays (REQ-016) and the roles are checked again');
   // REQ-044 AC5: with sign-in on, only a super admin (with their creator token) switches on GitHub Pages.
   const release = read('src/pages/Release.tsx');
