@@ -34,7 +34,7 @@ blue). The same cards and hints are used on real projects and in the demo; only 
   QA ▾"; eight gate cards, only "Approve test cases" enabled ("Your QA demo role can approve test cases."), the others
   disabled with their "Needs the <role> role" hint; blue notice "Change your demo roles to see another role".
 - States: a role ticked or unticked in the sidebar → the cards switch at once, no reload · nothing written to Firebase or
-  GitHub · an approval names the demo role that owns the gate.
+  GitHub · approvedBy keeps today's value; only the design approval names the picked role that owns it (REQ-121 AC4).
 - Frame: https://www.figma.com/design/79331aUkgSOKxR8y54x6fS?node-id=417-105
 
 ### SCR-14 · Desktop · Release: merged changes only — REQ-126, REQ-124, REQ-128
