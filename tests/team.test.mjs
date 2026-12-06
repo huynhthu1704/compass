@@ -2,7 +2,7 @@
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, approvalPath, independentReview, ciState, codeReviewButton, mergeButton, reviewCovers, selfReviewed, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, approvalPath, canWriteRepo, isReviewComment, independentReview, ciState, codeReviewButton, mergeButton, reviewCovers, selfReviewed, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -415,7 +415,7 @@ test('TC-536 (REQ-124): Self-reviewed only when the Dev who started the build ap
 
 test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, the independent review and CI', () => {
   const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
-  const review = (verdict, sha = HEAD, author_association = 'OWNER') => ({ author_association, body: `## Independent review\nVerdict: ${verdict}   ·   Important: 0   ·   Nits: 1\n${sha ? `Reviewed commit: ${sha}\n` : ''}` });
+  const review = (verdict, sha = HEAD, write = true) => ({ write, body: `## Independent review\nVerdict: ${verdict}   ·   Important: 0   ·   Nits: 1\n${sha ? `Reviewed commit: ${sha}\n` : ''}` });
   assert.equal(independentReview([], HEAD).verdict, 'missing');
   assert.equal(independentReview([{ body: 'LGTM' }, { body: null }], HEAD).verdict, 'missing', 'other comments do not count');
   assert.equal(independentReview([review('APPROVE')], HEAD).verdict, 'approve');
@@ -427,10 +427,14 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   assert.match(independentReview([review('APPROVE')], HEAD).body, /^## Independent review/);
   assert.equal(independentReview([review('APPROVE', '')], HEAD).verdict, 'stale', 'an APPROVE that names no commit does not cover the head');
   assert.equal(independentReview([review('APPROVE', '')], undefined).verdict, 'approve');
-  for (const a of ['MEMBER', 'COLLABORATOR']) assert.equal(independentReview([review('APPROVE', HEAD, a)], HEAD).verdict, 'approve', a);
-  for (const a of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', '']) {
-    assert.equal(independentReview([review('CHANGES NEEDED'), review('APPROVE', HEAD, a)], HEAD).verdict, 'changes', `a spoofed APPROVE from ${a} is ignored`);
+  for (const w of [false, null]) {
+    assert.equal(independentReview([review('CHANGES NEEDED'), review('APPROVE', HEAD, w)], HEAD).verdict, 'changes', `an APPROVE from someone without write access (${w}) is ignored`);
   }
+  // Write access from GitHub's collaborator permission: an org member or outside collaborator may only read.
+  for (const x of [{ permission: 'admin' }, { permission: 'write' }, { permission: 'read', role_name: 'maintain' }, { permission: 'write', role_name: 'write' }]) assert.equal(canWriteRepo(x), true, JSON.stringify(x));
+  for (const x of [{ permission: 'read', role_name: 'read' }, { permission: 'read', role_name: 'triage' }, { permission: 'none' }, null, undefined]) assert.equal(canWriteRepo(x), false, JSON.stringify(x));
+  assert.equal(isReviewComment('  ## Independent review\nVerdict: APPROVE'), true);
+  assert.equal(isReviewComment('LGTM'), false);
 
   assert.equal(ciState([]), 'green');
   assert.equal(ciState([{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'skipped' }]), 'green');
@@ -446,11 +450,14 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   assert.deepEqual(codeReviewButton({ gate: gateCheck('review', 'team', [], true), verdict: 'approve' }), { enabled: true }, 'the super admin');
 
   const mDev = gateCheck('merge', 'team', ['Dev']), mQa = gateCheck('merge', 'picked', ['QA']);
-  assert.deepEqual(mergeButton({ gate: mQa, reviewApproved: true, ci: 'green' }), { enabled: false, hint: 'Needs the Dev role' });
-  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: false, ci: 'green' }), { enabled: false, hint: 'Needs an approved code review' });
-  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'running' }), { enabled: false, hint: 'Waiting for green CI' });
-  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'failed' }), { enabled: false, hint: 'Waiting for green CI' });
-  assert.deepEqual(mergeButton({ gate: mDev, reviewApproved: true, ci: 'green' }), { enabled: true });
+  const ok = { reviewApproved: true, verdict: 'approve', ci: 'green' };
+  assert.deepEqual(mergeButton({ ...ok, gate: mQa }), { enabled: false, hint: 'Needs the Dev role' });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, reviewApproved: false }), { enabled: false, hint: 'Needs an approved code review' });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, verdict: 'changes' }), { enabled: false, hint: 'The independent review asks for changes' }, 'a later CHANGES NEEDED on the same head');
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, verdict: 'missing' }), { enabled: false, hint: 'Waiting for the independent review' });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, ci: 'running' }), { enabled: false, hint: 'Waiting for green CI' });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev, ci: 'failed' }), { enabled: false, hint: 'Waiting for green CI' });
+  assert.deepEqual(mergeButton({ ...ok, gate: mDev }), { enabled: true });
 
   assert.equal(reviewCovers(undefined, HEAD), false);
   assert.equal(reviewCovers({ sha: HEAD }, HEAD), true);

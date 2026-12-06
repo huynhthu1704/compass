@@ -115,6 +115,8 @@ export const github = {
     gh<{ number: number; html_url: string; head: { sha: string } }>(t, `${rp(r)}/pulls`, { method: 'POST', body: JSON.stringify({ title, head, base: r.defaultBranch, body: withAudit(body, auditSource(r)) }) }),
   getPR: (t: string, r: RepoRef, n: number) => gh<{ number: number; state: string; merged: boolean; mergeable: boolean | null; head: { sha: string; ref: string }; html_url: string; title: string }>(t, `${rp(r)}/pulls/${n}`),
   listPRs: (t: string, r: RepoRef, state = 'open') => gh<{ number: number; title: string; html_url: string; head: { ref: string; sha: string }; user: { login: string }; merged_at: string | null }[]>(t, `${rp(r)}/pulls?state=${state}&per_page=30`),
+  /** A person's permission on the repository (who may post an independent review that counts, REQ-124). */
+  collaboratorPermission: (t: string, r: RepoRef, login: string) => gh<{ permission: string; role_name?: string }>(t, `${rp(r)}/collaborators/${encodeURIComponent(login)}/permission`),
   /** Squash-merge. With `sha`, GitHub refuses (409) when the head moved since it was checked (REQ-125). */
   mergePR: (t: string, r: RepoRef, n: number, title: string, message?: string, sha?: string) => gh<{ sha: string; merged: boolean }>(t, `${rp(r)}/pulls/${n}/merge`, { method: 'PUT', body: JSON.stringify({ merge_method: 'squash', commit_title: title, ...(message ? { commit_message: message } : {}), ...(sha ? { sha } : {}) }) }),
 

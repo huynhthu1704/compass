@@ -113,14 +113,20 @@ export const approvalPath = (source: GateSource, allowed: boolean): 'record' | '
 
 export type ReviewVerdict = 'approve' | 'changes' | 'stale' | 'missing';
 
-/** Who may post a review that counts: people with write access to the repository (GitHub's author_association). On a
- *  public repository anyone can comment, so a comment from anyone else is ignored. */
-export const TRUSTED_COMMENTERS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+/** A comment that looks like an independent review (compass/REVIEW.md); who wrote it is checked separately. */
+export const isReviewComment = (body?: string | null) => (body || '').trimStart().startsWith('## Independent review');
 
-/** The latest "## Independent review" comment on a pull request (compass/REVIEW.md) from someone with write access. An
- *  APPROVE covers only the commit it names, so an APPROVE for another commit than the PR head, or naming none, is "stale". */
-export function independentReview(comments: { body?: string | null; author_association?: string }[], headSha?: string): { verdict: ReviewVerdict; body?: string } {
-  const c = [...comments].reverse().find((x) => TRUSTED_COMMENTERS.includes(x.author_association || '') && (x.body || '').trimStart().startsWith('## Independent review'));
+/** Write access from GitHub's collaborator permission (GET /repos/{o}/{r}/collaborators/{login}/permission): the legacy
+ *  `permission` admin/write, or the role admin/maintain/write. Read, triage and none do not count. */
+export const canWriteRepo = (x: { permission?: string; role_name?: string } | null | undefined): boolean =>
+  !!x && (['admin', 'write'].includes(x.permission || '') || ['admin', 'maintain', 'write'].includes(x.role_name || ''));
+
+/** The latest "## Independent review" comment on a pull request whose author has write access to the repository (`write`,
+ *  checked against GitHub by the caller; anyone can comment on a public repository, and an organisation member or an
+ *  outside collaborator may only read). An APPROVE covers only the commit it names, so an APPROVE for another commit
+ *  than the PR head, or naming none, is "stale". */
+export function independentReview(comments: { body?: string | null; write?: boolean }[], headSha?: string): { verdict: ReviewVerdict; body?: string } {
+  const c = [...comments].reverse().find((x) => x.write === true && isReviewComment(x.body));
   if (!c) return { verdict: 'missing' };
   const body = c.body!.trim();
   const v = body.match(/Verdict:\s*\**\s*(APPROVE|CHANGES NEEDED)/i)?.[1]?.toUpperCase();
@@ -148,10 +154,12 @@ export function codeReviewButton(x: { gate: { allowed: boolean; hint?: string };
   if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
   return x.verdict === 'approve' ? { enabled: true } : { enabled: false, hint: REVIEW_HINT[x.verdict] };
 }
-/** "Merge" (REQ-125 AC2, AC3): the role first, then a code review approved for the current head, then green CI. */
-export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; reviewApproved: boolean; ci: CiState }): Btn {
+/** "Merge" (REQ-125 AC2, AC3): the role first, then a code review approved for the current head, then the independent
+ *  review still saying APPROVE for that head (a later review can ask for changes), then green CI. */
+export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; reviewApproved: boolean; verdict: ReviewVerdict; ci: CiState }): Btn {
   if (!x.gate.allowed) return { enabled: false, hint: x.gate.hint };
   if (!x.reviewApproved) return { enabled: false, hint: 'Needs an approved code review' };
+  if (x.verdict !== 'approve') return { enabled: false, hint: REVIEW_HINT[x.verdict] };
   return x.ci === 'green' ? { enabled: true } : { enabled: false, hint: 'Waiting for green CI' };
 }
 /** The code review approval still covers the pull request: it names the current head. With no head (demo, local
