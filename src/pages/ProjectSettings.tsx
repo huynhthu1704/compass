@@ -1,7 +1,7 @@
 // F-003 Project settings (REQ-080, REQ-082, ADR-015) — design: compass/design/2026-11-27-project-design-files.md (SCR-1, SCR-2, SCR-2b).
 import { useState } from 'react';
 import { FileRow, FileRows } from '../components/DesignFilesPanel';
-import { checkDesignInput, designFiles, FIGMA_HELP, isDesignAdmin, MIRO_HELP, saveDesignFiles, TOOL_NAMES } from '../designLinks';
+import { checkDesignInput, DESIGN_LINKS_HINT, designFiles, FIGMA_HELP, isDesignAdmin, MIRO_HELP, saveDesignFiles, TOOL_NAMES } from '../designLinks';
 import { projectKey, useSession } from '../firebase';
 import { store, useStore } from '../store';
 import { pickedRoles, type Project } from '../types';
@@ -68,7 +68,7 @@ export function ProjectSettingsPage({ p }: { p: Project }) {
         ) : (
           <FileRows files={files} />
         )}
-        {!admin && <p className="body-sm t-tertiary">Only the project admin can change the design files.</p>}
+        {!admin && <p className="body-sm t-tertiary">{DESIGN_LINKS_HINT}</p>}
       </section>
 
     </div>
