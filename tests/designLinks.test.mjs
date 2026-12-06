@@ -1,10 +1,10 @@
 // F-003 Project design files: TC-500, TC-501 and the source part of TC-502 (REQ-080, REQ-082).
-// F-015 REQ-121 — TC-527: several picked roles (here because the PO among them is the design-files admin).
+// F-015 REQ-121 — TC-527: several picked roles (here because a PO or UX among them edits the design files, REQ-128).
 // src/designLinks.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkDesignInput, checkFigmaUrl, checkMiroUrl, designFiles, designPreviews, designToolText, fileName, figmaEmbed, isDesignAdmin, miroEmbed, saveDesignFiles } from '../src/designLinks.ts';
+import { checkDesignInput, checkFigmaUrl, checkMiroUrl, designFiles, designPreviews, designToolText, fileName, figmaEmbed, isDesignAdmin, DESIGN_LINKS_HINT, miroEmbed, saveDesignFiles } from '../src/designLinks.ts';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const FIG = 'https://www.figma.com/design/79331aUkgSOKxR8y54x6fS/Compass';
@@ -61,21 +61,26 @@ test('TC-501 (REQ-080, REQ-082): saving writes designTool and keeps old projects
   assert.deepEqual(saveDesignFiles(undefined, { figma: `  ${FIG} `, miro: '' }), { kind: 'figma', url: FIG });
 });
 
-test('TC-502 (REQ-080): only the admin role edits; the page shows the hint and the empty state', () => {
+test('TC-502 (REQ-080, REQ-128): the Admin, PO and UX edit; the page shows the hint and the empty state', () => {
   const off = (role) => ({ role, signIn: 'off', superAdmin: false, projectRoles: [] });
-  assert.equal(isDesignAdmin(off('PO')), true, 'sign-in off: the PO role picker stands in for the admin');
-  for (const r of ['BA', 'DM', 'UX', 'Dev', 'QA', 'Ops', undefined]) assert.equal(isDesignAdmin(off(r)), false, `${r} is not the admin`);
-  const on = (projectRoles, superAdmin = false) => ({ role: 'PO', signIn: 'signed-in', superAdmin, projectRoles });
+  for (const r of ['PO', 'UX']) assert.equal(isDesignAdmin(off(r)), true, `sign-in off: ${r} picked edits (REQ-128)`);
+  for (const r of ['BA', 'DM', 'Dev', 'QA', 'Ops', undefined]) assert.equal(isDesignAdmin(off(r)), false, `${r} reads only`);
+  assert.equal(isDesignAdmin({ roles: ['BA', 'UX'], signIn: 'off', superAdmin: false, projectRoles: [] }), true, 'several picked roles');
+  assert.equal(isDesignAdmin({ roles: ['BA', 'QA'], signIn: 'off', superAdmin: false, projectRoles: [] }), false);
+  const on = (projectRoles, superAdmin = false) => ({ role: 'BA', signIn: 'signed-in', superAdmin, projectRoles });
   assert.equal(isDesignAdmin(on(['BA', 'Admin'])), true, 'sign-in on: the project Admin');
+  for (const r of ['PO', 'UX']) assert.equal(isDesignAdmin(on([r])), true, `sign-in on: ${r} on the team (REQ-128)`);
+  for (const r of ['BA', 'DM', 'Dev', 'QA', 'Ops']) assert.equal(isDesignAdmin(on([r])), false, `sign-in on: ${r} on the team reads only`);
   assert.equal(isDesignAdmin(on([], true)), true, 'sign-in on: the super admin');
-  assert.equal(isDesignAdmin(on(['PO'])), false, 'sign-in on: the role picker no longer decides');
+  assert.equal(isDesignAdmin({ role: 'PO', roles: ['PO'], signIn: 'signed-in', superAdmin: false, projectRoles: ['BA'] }), false, 'sign-in on: the role picker no longer decides');
+  assert.equal(DESIGN_LINKS_HINT, 'Needs the PO, UX or Admin role');
   assert.equal(isDesignAdmin({ role: 'PO', signIn: 'signed-out', superAdmin: false, projectRoles: [] }), false);
   assert.equal(isDesignAdmin({ role: 'PO', signIn: 'signed-in', superAdmin: false, projectRoles: [], demo: true }), true, 'demo with sign-in on: the role picker (REQ-040)');
   assert.equal(isDesignAdmin({ role: 'BA', signIn: 'signed-in', superAdmin: false, projectRoles: [], demo: true }), false);
   assert.equal(isDesignAdmin({ role: undefined, signIn: 'signed-in', superAdmin: true, projectRoles: [], demo: true }), true, 'the super admin on a sample project');
   const src = read('src/pages/ProjectSettings.tsx');
   assert.match(src, /isDesignAdmin\(\{ roles: pickedRoles\(settings\), signIn: session\.status, superAdmin: session\.superAdmin, projectRoles, demo: !!session\.demo \|\| !!p\.demo \}\)/);
-  assert.match(src, /Only the project admin can change the design files\./);
+  assert.match(src, /\{DESIGN_LINKS_HINT\}/);
   assert.match(src, /No design files linked yet\./);
   assert.match(src, /saveDesignFiles\(/);
   assert.match(read('src/components/DesignFilesPanel.tsx'), /rel="noreferrer"/, 'the shared file row opens links safely');
@@ -135,7 +140,7 @@ test('TC-506 (REQ-081, source part): the Design page has a Design files button a
   assert.match(panel, /aria-label="Design files"/);
   assert.match(panel, /Escape/);
   assert.match(panel, /Change in Project settings →/);
-  assert.match(panel, /Only the project admin can change the design files\./);
+  assert.match(panel, /\{DESIGN_LINKS_HINT\}/);
   assert.doesNotMatch(panel, /<input/, 'no edit fields in the panel');
   assert.match(panel, /document\.addEventListener\('keydown', onKey, true\)/, 'Esc works wherever focus is');
   assert.match(panel, /document\.addEventListener\('focusin', onFocus\)/, 'focus cannot leave the panel');
@@ -166,7 +171,8 @@ test('TC-527 (REQ-121 AC1, AC3, AC5): roles toggle in role order, the last one c
 test('TC-527 (REQ-121 AC4): the PO among several picked roles is the design-files admin; the approval names the gate role', async () => {
   const v = (roles, extra = {}) => ({ roles, signIn: 'off', superAdmin: false, projectRoles: [], ...extra });
   assert.equal(isDesignAdmin(v(['BA', 'PO', 'QA'])), true, 'sign-in off: PO among the picked roles');
-  assert.equal(isDesignAdmin(v(['BA', 'QA', 'UX'])), false, 'no PO among them');
+  assert.equal(isDesignAdmin(v(['BA', 'QA', 'UX'])), true, 'UX among them (REQ-128)');
+  assert.equal(isDesignAdmin(v(['BA', 'QA', 'Dev'])), false, 'neither PO nor UX among them');
   assert.equal(isDesignAdmin(v(['QA', 'PO'], { signIn: 'signed-in', demo: true })), true, 'in the demo');
   assert.equal(isDesignAdmin(v(['PO'], { signIn: 'signed-in' })), false, 'sign-in on, outside the demo: the team decides');
   const design = read('src/pages/Design.tsx');
