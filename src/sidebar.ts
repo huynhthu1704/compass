@@ -81,6 +81,9 @@ export const accountName = (email: string): string => email.split('@')[0] || ema
 
 export type AccountChip = { label: string; tone: 'brand' | 'success' | 'warning' | 'neutral' };
 
+/** REQ-110: the chip's classes. Colours come from the shared `.tone-*` classes; a bare tone name (`brand`) would also match layout classes such as the logo's `.brand`. */
+export const accountChipClass = (c: AccountChip): string => `account-chip tone-${c.tone}`;
+
 /** REQ-110: the chips under the name — the demo role in the demo, else "Super admin" and this project's roles. */
 export function accountChips(a: { signedIn: boolean; demo?: boolean; superAdmin?: boolean; roles: string[]; demoRole?: string }): AccountChip[] {
   if (a.demo) return [{ label: a.demoRole ? `Demo · ${a.demoRole}` : 'Demo', tone: 'warning' }];
