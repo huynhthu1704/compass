@@ -115,7 +115,8 @@ export const github = {
     gh<{ number: number; html_url: string; head: { sha: string } }>(t, `${rp(r)}/pulls`, { method: 'POST', body: JSON.stringify({ title, head, base: r.defaultBranch, body: withAudit(body, auditSource(r)) }) }),
   getPR: (t: string, r: RepoRef, n: number) => gh<{ number: number; state: string; merged: boolean; mergeable: boolean | null; head: { sha: string; ref: string }; html_url: string; title: string }>(t, `${rp(r)}/pulls/${n}`),
   listPRs: (t: string, r: RepoRef, state = 'open') => gh<{ number: number; title: string; html_url: string; head: { ref: string; sha: string }; user: { login: string }; merged_at: string | null }[]>(t, `${rp(r)}/pulls?state=${state}&per_page=30`),
-  mergePR: (t: string, r: RepoRef, n: number, title: string, message?: string) => gh<{ sha: string; merged: boolean }>(t, `${rp(r)}/pulls/${n}/merge`, { method: 'PUT', body: JSON.stringify({ merge_method: 'squash', commit_title: title, ...(message ? { commit_message: message } : {}) }) }),
+  /** Squash-merge. With `sha`, GitHub refuses (409) when the head moved since it was checked (REQ-125). */
+  mergePR: (t: string, r: RepoRef, n: number, title: string, message?: string, sha?: string) => gh<{ sha: string; merged: boolean }>(t, `${rp(r)}/pulls/${n}/merge`, { method: 'PUT', body: JSON.stringify({ merge_method: 'squash', commit_title: title, ...(message ? { commit_message: message } : {}), ...(sha ? { sha } : {}) }) }),
 
   /** Open issues (pull requests filtered out), newest first, up to 1000 (F-012). */
   async openIssues(t: string, r: RepoRef) {
@@ -128,7 +129,15 @@ export const github = {
     return out;
   },
   /** A pull request's comments (issue comments), oldest first: where the "## Independent review" is posted (REQ-124). */
-  issueComments: (t: string, r: RepoRef, n: number) => gh<{ body: string | null; created_at: string }[]>(t, `${rp(r)}/issues/${n}/comments?per_page=100`),
+  async issueComments(t: string, r: RepoRef, n: number) {
+    const out: { body: string | null; created_at: string; author_association: string; user: { login: string } | null }[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const batch = await gh<typeof out>(t, `${rp(r)}/issues/${n}/comments?per_page=100&page=${page}`);
+      out.push(...batch);
+      if (batch.length < 100) break;
+    }
+    return out;
+  },
   commentIssue: (t: string, r: RepoRef, n: number, body: string) => gh(t, `${rp(r)}/issues/${n}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
   /** Close an issue as "not planned" (never deletes it). */
   closeIssue: (t: string, r: RepoRef, n: number) => gh(t, `${rp(r)}/issues/${n}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'not_planned' }) }),

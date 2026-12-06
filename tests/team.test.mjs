@@ -415,7 +415,7 @@ test('TC-536 (REQ-124): Self-reviewed only when the Dev who started the build ap
 
 test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, the independent review and CI', () => {
   const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
-  const review = (verdict, sha = HEAD) => ({ body: `## Independent review\nVerdict: ${verdict}   ·   Important: 0   ·   Nits: 1\nReviewed commit: ${sha}\n` });
+  const review = (verdict, sha = HEAD, author_association = 'OWNER') => ({ author_association, body: `## Independent review\nVerdict: ${verdict}   ·   Important: 0   ·   Nits: 1\n${sha ? `Reviewed commit: ${sha}\n` : ''}` });
   assert.equal(independentReview([], HEAD).verdict, 'missing');
   assert.equal(independentReview([{ body: 'LGTM' }, { body: null }], HEAD).verdict, 'missing', 'other comments do not count');
   assert.equal(independentReview([review('APPROVE')], HEAD).verdict, 'approve');
@@ -425,6 +425,12 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   assert.equal(independentReview([review('APPROVE'), review('CHANGES NEEDED')], HEAD).verdict, 'changes', 'the latest review wins');
   assert.equal(independentReview([review('CHANGES NEEDED'), review('APPROVE')], HEAD).verdict, 'approve');
   assert.match(independentReview([review('APPROVE')], HEAD).body, /^## Independent review/);
+  assert.equal(independentReview([review('APPROVE', '')], HEAD).verdict, 'stale', 'an APPROVE that names no commit does not cover the head');
+  assert.equal(independentReview([review('APPROVE', '')], undefined).verdict, 'approve');
+  for (const a of ['MEMBER', 'COLLABORATOR']) assert.equal(independentReview([review('APPROVE', HEAD, a)], HEAD).verdict, 'approve', a);
+  for (const a of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', '']) {
+    assert.equal(independentReview([review('CHANGES NEEDED'), review('APPROVE', HEAD, a)], HEAD).verdict, 'changes', `a spoofed APPROVE from ${a} is ignored`);
+  }
 
   assert.equal(ciState([]), 'green');
   assert.equal(ciState([{ status: 'completed', conclusion: 'success' }, { status: 'completed', conclusion: 'skipped' }]), 'green');
@@ -450,4 +456,5 @@ test('TC-542 (REQ-124, REQ-125): code review and merge buttons follow the role, 
   assert.equal(reviewCovers({ sha: HEAD }, HEAD), true);
   assert.equal(reviewCovers({ sha: 'fff0000' }, HEAD), false, 'a commit pushed after the code review needs a new approval');
   assert.equal(reviewCovers({}, undefined), true, 'demo: no head to compare');
+  assert.equal(reviewCovers({}, HEAD), false, 'an approval without a head never covers a real pull request');
 });

@@ -265,16 +265,18 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
   const [st, setSt] = useState<ReviewStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const token = tokenFor(p);
   useEffect(() => {
     let live = true;
-    setErr(null);
+    setErr(null); setSt(null); // never show another run's (or a stale) verdict while loading
     reviewStatus(p, r).then((s) => live && setSt(s)).catch((e) => live && setErr((e as Error).message));
     return () => { live = false; };
-  }, [p.id, r.id, r.prNumber, r.review?.at, r.merged?.at, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p.id, r.id, r.prNumber, r.status, r.review?.at, r.merged?.at, token, session.status, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = (fn: () => Promise<string>) => run(async () => { const m = await fn(); setTick((n) => n + 1); return m; });
   const covers = reviewCovers(r.review, st?.headSha);
   const reviewBtn = codeReviewButton({ gate: reviewGate, verdict: st?.verdict ?? 'missing' });
   const mergeBtn = mergeButton({ gate: mergeGate, reviewApproved: covers, ci: st?.ci ?? 'running' });
+  const mergedElsewhere = !r.merged && !!st?.merged; // released, or merged directly on GitHub: no buttons (REQ-125 AC5)
   const willSelfReview = !!r.approval?.email && !!session.email && normalizeEmail(r.approval.email) === normalizeEmail(session.email);
   const hid = `review-hint-${r.id}`, mid = `merge-hint-${r.id}`;
   return (
@@ -291,7 +293,7 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
       <div className="stack gap-xs">
         {r.review ? <div className="row gap-sm wrap body-sm"><span>Code review approved{r.review.by ? ` by ${r.review.by}` : ''} · {ago(r.review.at)}</span><OverrideBadge by={r.review.by} /><SelfReviewedBadge self={r.review.self} />
           {st && !covers && <span className="t-danger">New commits since this approval — approve the code review again.</span>}</div> : null}
-        {(!r.review || (st && !covers)) && !r.merged && <div className="row gap-sm wrap">
+        {(!r.review || (st && !covers)) && !r.merged && !mergedElsewhere && <div className="row gap-sm wrap">
           {!reviewBtn.enabled && reviewBtn.hint && <span id={hid} className="body-sm t-tertiary">{reviewBtn.hint}</span>}
           {reviewBtn.enabled && willSelfReview && <span className="body-sm t-tertiary">You started this build: it will be marked Self-reviewed.</span>}
           <Button variant="accent" disabled={busy || !st || !reviewBtn.enabled} aria-describedby={reviewBtn.enabled ? undefined : hid} onClick={() => act(() => approveCodeReview(p.id, r.id))}>Approve code review</Button>
@@ -300,6 +302,7 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
 
       <div className="stack gap-xs">
         {r.merged ? <div className="row gap-sm wrap body-sm"><Badge tone="success">Merged</Badge><span>{r.merged.simulated ? 'Simulated' : r.merged.by ? `by ${r.merged.by}` : 'on GitHub'} · {ago(r.merged.at)}</span><OverrideBadge by={r.merged.by} /><SelfReviewedBadge self={r.review?.self} /></div>
+          : mergedElsewhere ? <div className="row gap-sm wrap body-sm"><Badge tone="success">Merged</Badge><span>{r.status === 'done' ? 'with a release' : 'on GitHub'}</span></div>
           : <div className="row gap-sm wrap">
             {!mergeBtn.enabled && mergeBtn.hint && <span id={mid} className="body-sm t-tertiary">{mergeBtn.hint}</span>}
             <Button variant="accent" disabled={busy || !st || !mergeBtn.enabled} aria-describedby={mergeBtn.enabled ? undefined : mid} onClick={() => confirm(`Merge ${r.prNumber ? `#${r.prNumber}` : 'this change'}? ${st?.live ? 'It is squash-merged and goes live on GitHub Pages.' : 'The merge is simulated.'}`) && act(() => mergeRun(p.id, r.id))}>Merge</Button>

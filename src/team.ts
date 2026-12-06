@@ -113,20 +113,25 @@ export const approvalPath = (source: GateSource, allowed: boolean): 'record' | '
 
 export type ReviewVerdict = 'approve' | 'changes' | 'stale' | 'missing';
 
-/** The latest "## Independent review" comment on a pull request (compass/REVIEW.md). An APPROVE covers only the commit it
- *  names, so an APPROVE for another commit than the PR head is "stale". */
-export function independentReview(comments: { body?: string | null }[], headSha?: string): { verdict: ReviewVerdict; body?: string } {
-  const c = [...comments].reverse().find((x) => (x.body || '').trimStart().startsWith('## Independent review'));
+/** Who may post a review that counts: people with write access to the repository (GitHub's author_association). On a
+ *  public repository anyone can comment, so a comment from anyone else is ignored. */
+export const TRUSTED_COMMENTERS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+
+/** The latest "## Independent review" comment on a pull request (compass/REVIEW.md) from someone with write access. An
+ *  APPROVE covers only the commit it names, so an APPROVE for another commit than the PR head, or naming none, is "stale". */
+export function independentReview(comments: { body?: string | null; author_association?: string }[], headSha?: string): { verdict: ReviewVerdict; body?: string } {
+  const c = [...comments].reverse().find((x) => TRUSTED_COMMENTERS.includes(x.author_association || '') && (x.body || '').trimStart().startsWith('## Independent review'));
   if (!c) return { verdict: 'missing' };
   const body = c.body!.trim();
   const v = body.match(/Verdict:\s*\**\s*(APPROVE|CHANGES NEEDED)/i)?.[1]?.toUpperCase();
   if (v !== 'APPROVE') return { verdict: v ? 'changes' : 'missing', body };
   const sha = body.match(/Reviewed commit:\s*`?([0-9a-f]{7,40})/i)?.[1]?.toLowerCase();
-  return { verdict: sha && headSha && !headSha.toLowerCase().startsWith(sha) ? 'stale' : 'approve', body };
+  return { verdict: headSha && (!sha || !headSha.toLowerCase().startsWith(sha)) ? 'stale' : 'approve', body };
 }
 
 export type CiState = 'green' | 'running' | 'failed';
-/** A pull request's checks: failed when one did not pass, running while one is not finished, else green (as Release). */
+/** A pull request's checks: failed when one did not pass, running while one is not finished, else green (as Release;
+ *  a repository without checks counts as green). */
 export function ciState(checks: { status: string; conclusion: string | null }[]): CiState {
   if (checks.some((c) => c.conclusion && !['success', 'skipped', 'neutral'].includes(c.conclusion))) return 'failed';
   return checks.some((c) => c.status !== 'completed') ? 'running' : 'green';
@@ -149,8 +154,9 @@ export function mergeButton(x: { gate: { allowed: boolean; hint?: string }; revi
   if (!x.reviewApproved) return { enabled: false, hint: 'Needs an approved code review' };
   return x.ci === 'green' ? { enabled: true } : { enabled: false, hint: 'Waiting for green CI' };
 }
-/** The code review approval still covers the pull request: no commit was pushed after it (when the head is known). */
-export const reviewCovers = (review: { sha?: string } | undefined, headSha?: string): boolean => !!review && (!review.sha || !headSha || review.sha === headSha);
+/** The code review approval still covers the pull request: it names the current head. With no head (demo, local
+ *  project) any approval counts. */
+export const reviewCovers = (review: { sha?: string } | undefined, headSha?: string): boolean => !!review && (!headSha || review.sha === headSha);
 /** REQ-124 AC3/AC4: the Dev who started the build approved its code review — the same email on both Firebase records.
  *  No email (demo, sign-in off) → never self-reviewed. */
 export const selfReviewed = (buildEmail?: string, reviewEmail?: string): boolean => !!buildEmail && !!reviewEmail && normalizeEmail(buildEmail) === normalizeEmail(reviewEmail);

@@ -3,7 +3,9 @@
 // says APPROVE for the PR head, then merges it once CI is green. The merge goes live through the deploy workflow.
 // Where it is enforced: with sign-in on, Firestore refuses a review or merge record from someone without Dev (TC-533).
 // The GitHub merge itself is a call with the shared work token, which Firestore never sees: the checks below are the
-// portal's, and the REQ-042 audit line is the trace, not a guarantee. In the demo and for local projects it is simulated.
+// portal's, and the REQ-042 audit line is the trace, not a guarantee. The review verdict comes from GitHub issue comments:
+// only comments by people with write access to the repository count (TRUSTED_COMMENTERS), anyone else's are ignored.
+// A project on GitHub is never simulated: without a token it stops. Only the demo and local projects are simulated.
 import { recordApproval } from './approvals';
 import { specFiles } from './framework';
 import { github } from './github';
@@ -17,24 +19,24 @@ import type { Project, Run } from './types';
 
 export interface ReviewStatus { live: boolean; verdict: ReviewVerdict; body?: string; ci: CiState; headSha?: string; merged: boolean }
 
-/** A coding run that can be reviewed and merged here: its pull request on a live project, or any approved coding run in
- *  the demo or a local project (simulated). A demo-mode change on a real repository has no pull request and never merges. */
+/** A coding run that can be reviewed and merged here: its pull request on a GitHub project, or any approved coding run in
+ *  the demo or a local project (simulated). A demo-mode change on a real repository has no pull request and never merges.
+ *  A released run ("done") still shows the card, in its merged state. */
 export function canReviewHere(p: Pick<Project, 'repo' | 'demo'>, r: Pick<Run, 'agent' | 'status' | 'prNumber'>): boolean {
   if (r.agent !== 'coder' || (r.status !== 'approved' && r.status !== 'done')) return false;
   return !p.repo || !!p.demo || !!r.prNumber;
 }
 
-const isLive = (p: Project, r: Run) => !p.demo && !!p.repo && !!r.prNumber && !!tokenFor(p);
+/** True for a pull request on GitHub: always checked live, never simulated (REQ-125 AC4). */
+const onGitHub = (p: Project, r: Run) => !p.demo && !!p.repo && !!r.prNumber;
 
 /** The pull request's state: head, merged, CI and the latest independent review. In the demo and for local projects the
  *  run's own scorecard stands in for the review (a blocking guardrail asks for changes) and CI counts as green. */
 export async function reviewStatus(p: Project, r: Run): Promise<ReviewStatus> {
-  if (!isLive(p, r)) {
-    const miss = p.repo && !p.demo ? missingToken(p) : null;
-    if (miss) throw new Error(miss);
-    return { live: false, verdict: blocked(r.guardrails) ? 'changes' : 'approve', ci: 'green', merged: !!r.merged };
-  }
-  const t = tokenFor(p)!, repo = p.repo!;
+  if (!onGitHub(p, r)) return { live: false, verdict: blocked(r.guardrails) ? 'changes' : 'approve', ci: 'green', merged: !!r.merged || r.status === 'done' };
+  const t = tokenFor(p);
+  if (!t) throw new Error(missingToken(p) || 'Connect GitHub on Connections to review and merge this pull request.');
+  const repo = p.repo!;
   const pr = await github.getPR(t, repo, r.prNumber!);
   const [comments, checks] = await Promise.all([github.issueComments(t, repo, r.prNumber!), github.checks(t, repo, pr.head.sha)]);
   const rev = independentReview(comments, pr.head.sha);
@@ -62,13 +64,14 @@ export async function approveCodeReview(pid: string, rid: string): Promise<strin
 export async function mergeRun(pid: string, rid: string): Promise<string> {
   const p = getP(pid), r = p.runs.find((x) => x.id === rid)!;
   if (!canReviewHere(p, r)) throw new Error('This run has no pull request to merge.');
-  if (r.merged) throw new Error('Already merged.');
+  if (r.merged || r.status === 'done') throw new Error('Already merged.');
   const st = await reviewStatus(p, r);
   if (st.live && st.merged) { // merged directly on GitHub: no merge record, nobody named (REQ-125 AC5)
     patchRun(pid, rid, (x) => ({ ...x, merged: { at: now() } }));
     return `#${r.prNumber} was already merged on GitHub.`;
   }
   if (!reviewCovers(r.review, st.headSha)) throw new Error('Needs an approved code review');
+  if (st.verdict === 'changes') throw new Error('The independent review asks for changes'); // a later review on the same head
   if (st.ci !== 'green') throw new Error('Waiting for green CI');
   const rec = await recordApproval(p, 'merge', recordItems(r));
   const by = rec?.text;
@@ -86,7 +89,8 @@ export async function mergeRun(pid: string, rid: string): Promise<string> {
   const t = tokenFor(p)!, repo = p.repo!;
   const audit = gateAudit(by);
   const pr = await github.getPR(t, repo, r.prNumber!);
-  await github.mergePR(t, repo, r.prNumber!, `${pr.title} (#${r.prNumber})`, audit || undefined);
+  // Pinned to the reviewed head: GitHub refuses the merge if a commit was pushed after the checks above.
+  await github.mergePR(t, repo, r.prNumber!, `${pr.title} (#${r.prNumber})`, audit || undefined, st.headSha);
   store.update(pid, done);
   step(pid, rid, 'github', `Squash-merged #${r.prNumber}`, by ? `by ${by}` : undefined, { ok: true });
   await github.commit(t, repo, repo.defaultBranch, withAudit(`docs(compass): merged #${r.prNumber} — ${reqIds.join(', ') || 'change'} done`, audit), specFiles(getP(pid)));
