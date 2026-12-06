@@ -149,9 +149,16 @@ export const github = {
     return res.check_runs;
   },
   workflowRuns: (t: string, r: RepoRef) => gh<{ workflow_runs: { id: number; name: string; status: string; conclusion: string | null; html_url: string; head_branch: string; created_at: string }[] }>(t, `${rp(r)}/actions/runs?per_page=10`).then((x) => x.workflow_runs),
-  releases: (t: string, r: RepoRef) => gh<{ tag_name: string; name: string; html_url: string; published_at: string }[]>(t, `${rp(r)}/releases?per_page=20`),
-  createRelease: (t: string, r: RepoRef, tag: string, name: string, body: string) =>
-    gh<{ html_url: string; tag_name: string; name: string; published_at: string }>(t, `${rp(r)}/releases`, { method: 'POST', body: JSON.stringify({ tag_name: tag, name, body, target_commitish: r.defaultBranch, generate_release_notes: true }) }),
+  /** Releases, newest first; drafts are included for people with push access (REQ-126: the shared draft notes). */
+  releases: (t: string, r: RepoRef) => gh<{ id: number; tag_name: string; name: string; html_url: string; published_at: string | null; draft: boolean; body: string | null }[]>(t, `${rp(r)}/releases?per_page=20`),
+  /** Publishes a release with its notes, or saves it as a draft (REQ-126 AC3). Tags `tag` on the default branch. */
+  createRelease: (t: string, r: RepoRef, tag: string, name: string, body: string, draft = false) =>
+    gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases`, { method: 'POST', body: JSON.stringify({ tag_name: tag, name, body, target_commitish: r.defaultBranch, draft }) }),
+  /** Changes a release: the draft's notes, or `draft: false` to publish it (REQ-126 AC3, AC4). */
+  updateRelease: (t: string, r: RepoRef, id: number, patch: { body?: string; draft?: boolean; tag_name?: string; name?: string }) =>
+    gh<{ id: number; html_url: string; tag_name: string; name: string; published_at: string | null }>(t, `${rp(r)}/releases/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  /** Closed pull requests into `base`, most recently updated first (REQ-126: merged since the last release). */
+  closedPRs: (t: string, r: RepoRef, base: string) => gh<{ number: number; title: string; html_url: string; merged_at: string | null; head: { ref: string }; base: { ref: string } }[]>(t, `${rp(r)}/pulls?state=closed&base=${encodeURIComponent(base)}&sort=updated&direction=desc&per_page=100`),
 
   async enablePages(t: string, r: RepoRef) {
     try { return await gh<{ html_url: string }>(t, `${rp(r)}/pages`, { method: 'POST', body: JSON.stringify({ build_type: 'workflow' }) }); }

@@ -1,0 +1,60 @@
+// F-015 Release from GitHub and Firebase (REQ-126, REQ-124 AC3, REQ-125 AC5, REQ-129) — TC-543.
+// src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows } from '../src/releaseList.ts';
+import { isOverride } from '../src/team.ts';
+
+const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, head: { ref }, base: { ref: base } });
+const rec = (gate, email, role, items) => ({ gate, email, role, items });
+
+test('TC-543 (REQ-126 AC1, REQ-124 AC3, REQ-125 AC5): merged since the last release, with who merged and Self-reviewed', () => {
+  assert.equal(prItem(42), 'PR#42');
+  const releases = [
+    { tag_name: 'v0.3.0', draft: true, published_at: null },
+    { tag_name: 'v0.2.0', draft: false, published_at: '2026-12-01T10:00:00Z' },
+    { tag_name: 'v0.1.0', draft: false, published_at: '2026-11-01T10:00:00Z' },
+  ];
+  assert.deepEqual(lastPublished(releases), { tag: 'v0.2.0', at: '2026-12-01T10:00:00Z' }, 'drafts do not count');
+  assert.equal(lastPublished([{ tag_name: 'v0.1.0', draft: true, published_at: null }]), null);
+
+  const records = [
+    rec('build', 'dev@example.com', 'Dev', ['REQ-001']),
+    rec('review', 'Dev@Example.com', 'Dev', ['REQ-001', 'PR#1']),
+    rec('merge', 'dev@example.com', 'Dev', ['REQ-001', 'PR#1']),
+    rec('build', 'dev@example.com', 'Dev', ['REQ-002']),
+    rec('review', 'dev2@example.com', 'Dev', ['REQ-002', 'PR#2']),
+    rec('merge', 'boss@example.com', 'super admin', ['REQ-002', 'PR#2']),
+  ];
+  assert.deepEqual(mergeInfo(1, records), { by: 'dev@example.com (Dev)', self: true }, 'the Dev who built it reviewed it');
+  assert.deepEqual(mergeInfo(2, records), { by: 'boss@example.com (super admin)', self: false }, 'another Dev reviewed it');
+  assert.ok(isOverride(mergeInfo(2, records).by), 'a super admin merge is an override (REQ-129)');
+  assert.deepEqual(mergeInfo(3, records), { self: false }, 'no records: merged on GitHub');
+  assert.deepEqual(mergeInfo(1, []), { self: false }, 'sign-in off: no records');
+  assert.equal(mergeInfo(12, [rec('merge', 'x@example.com', 'Dev', ['PR#1'])]).by, undefined, 'PR#1 is not PR#12');
+
+  const prs = [pr(1, '2026-12-03T10:00:00Z'), pr(2, '2026-12-04T10:00:00Z'), pr(3, '2026-12-05T10:00:00Z', 'feature/x'),
+    pr(4, null), pr(5, '2026-11-20T10:00:00Z'), pr(6, '2026-12-05T11:00:00Z', 'compass/x', 'develop'), pr(7, '2026-12-02T10:00:00Z')];
+  const rows = releaseRows(prs, records, '2026-12-01T10:00:00Z', 'main', [7]);
+  assert.deepEqual(rows.map((r) => r.number), [3, 2, 1, 7], 'merged into main since the last release, newest first; closed unmerged and older ones left out');
+  assert.deepEqual(rows.map(mergedLabel), ['Merged on GitHub', 'Merged by boss@example.com (super admin)', 'Merged by dev@example.com (Dev)', 'Merged in Compass']);
+  assert.deepEqual(rows.map((r) => r.self), [false, false, true, false]);
+  assert.equal(releaseRows(prs, [], null, 'main').length, 5, 'no release yet: everything merged into main');
+  assert.equal(releaseRows([], records, null, 'main').length, 0);
+});
+
+test('TC-543 (REQ-126 AC2, AC3, AC5): open Compass pull requests, who edits the notes, nothing to release', () => {
+  assert.deepEqual(notMergedYet([{ number: 8, head: { ref: 'compass/f-001-req-008-x' } }, { number: 9, head: { ref: 'dependabot/npm' } }]), [8]);
+  assert.equal(NOT_MERGED_NOTICE, 'Not merged yet: a Dev merges it after the code review (REQ-125)');
+  assert.equal(NOTHING_TO_RELEASE, 'Nothing to release yet — merge a reviewed pull request first');
+  for (const r of ['DM', 'PO', 'Ops']) {
+    assert.deepEqual(canEditNotes('team', [r]), { allowed: true }, `${r} on the team`);
+    assert.deepEqual(canEditNotes('picked', [r]), { allowed: true }, `${r} picked`);
+  }
+  for (const r of ['BA', 'UX', 'Dev', 'QA', 'Admin']) assert.deepEqual(canEditNotes('team', [r]), { allowed: false, hint: 'Needs the DM, PO or Ops role' }, r);
+  assert.equal(canEditNotes('team', [], true).allowed, true, 'the super admin');
+  assert.equal(canEditNotes('picked', [], true).allowed, false, 'the super admin bypass needs the team source');
+  assert.equal(canEditNotes('open', []).allowed, true, 'a local project while signed in');
+  const notes = draftNotes('v0.3.0', [{ number: 2, title: 'Share a trip' }, { number: 1, title: 'Sign in' }]);
+  assert.match(notes, /^## v0\.3\.0\n\n- Share a trip \(#2\)\n- Sign in \(#1\)\n/);
+});

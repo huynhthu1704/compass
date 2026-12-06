@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { firebaseEnabled, getSession, loadApprovalEvidence, projectKey, useSession, writeApprovalRecord } from './firebase';
 import { store, useStore } from './store';
-import { approvalBy, approvalPath, baselineFrom, canPass, checksApprovals, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type Gate } from './team';
+import { approvalBy, approvalPath, baselineFrom, canPass, checksApprovals, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type Gate, type GateSource, type TeamRole } from './team';
 import { pickedRoles, type Project } from './types';
 
 /** Gates use the team's roles on real (GitHub) projects whenever sign-in is on, and fail closed until the person is signed in. */
@@ -19,6 +19,16 @@ function rolesFor(p: Pick<Project, 'repo'>) {
   const s = getSession();
   return { roles: s.access.find((a) => a.id === projectKey(p.repo!))?.roles || [], superAdmin: s.superAdmin, email: s.email || '' };
 }
+
+/** This person's roles on this project and where they come from (REQ-123): for checks that are not gates, such as
+ *  editing the release notes (REQ-126 AC3). */
+export function myRoles(p: Pick<Project, 'repo' | 'demo'>): { source: GateSource; roles: TeamRole[]; superAdmin: boolean } {
+  const source = sourceFor(p);
+  if (source === 'team') { const { roles, superAdmin } = rolesFor(p); return { source, roles, superAdmin }; }
+  return { source, roles: pickedRoles(store.get().settings), superAdmin: false };
+}
+/** myRoles, re-rendered when the session or the picked roles change. */
+export const useMyRoles = (p: Pick<Project, 'repo' | 'demo'>) => { useSession(); useStore(); return myRoles(p); };
 
 /** May this person pass this gate here? `hint` is the text for a disabled button ("Needs the UX or PO role"). */
 export function gateState(p: Pick<Project, 'repo' | 'demo'>, gate: Gate): { allowed: boolean; hint?: string } {

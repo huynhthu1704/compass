@@ -14,6 +14,7 @@ import { github } from './github';
 import { blocked } from './guardrails';
 import { getP, patchRun, step } from './harness';
 import { getSession } from './firebase';
+import { prItem } from './releaseList';
 import { now, store } from './store';
 import { canWriteRepo, ciState, independentReview, isReviewComment, recordItems, reviewCovers, selfReviewed, withAudit, type CiState, type ReviewVerdict } from './team';
 import { gateAudit, missingToken, tokenFor } from './token';
@@ -28,6 +29,10 @@ export function canReviewHere(p: Pick<Project, 'repo' | 'demo'>, r: Pick<Run, 'a
   if (r.agent !== 'coder' || (r.status !== 'approved' && r.status !== 'done')) return false;
   return !p.repo || !!p.demo || !!r.prNumber;
 }
+
+/** The items of a review or merge record: the run's items and its pull request ("PR#<n>"), so Release can show who
+ *  merged it and whether it was self-reviewed on every device (REQ-126 AC1). */
+const prItems = (r: Run) => [...recordItems(r), ...(r.prNumber ? [prItem(r.prNumber)] : [])];
 
 /** True for a pull request on GitHub: always checked live, never simulated (REQ-125 AC4). */
 const onGitHub = (p: Project, r: Run) => !p.demo && !!p.repo && !!r.prNumber;
@@ -55,7 +60,7 @@ export async function approveCodeReview(pid: string, rid: string): Promise<strin
   const st = await reviewStatus(p, r);
   if (st.merged) throw new Error('Already merged.');
   if (st.verdict !== 'approve') throw new Error(st.verdict === 'changes' ? 'The independent review asks for changes' : st.verdict === 'stale' ? 'The independent review is for an older commit' : 'Waiting for the independent review');
-  const rec = await recordApproval(p, 'review', recordItems(r));
+  const rec = await recordApproval(p, 'review', prItems(r));
   const email = rec ? getSession().email : undefined;
   const self = selfReviewed(r.approval?.email, email);
   patchRun(pid, rid, (x) => ({ ...x, review: { ...(rec ? { by: rec.text, email } : {}), at: now(), ...(st.headSha ? { sha: st.headSha } : {}), ...(self ? { self } : {}) } }));
@@ -74,7 +79,7 @@ export async function mergeRun(pid: string, rid: string): Promise<string> {
   if (!reviewCovers(r.review, st.headSha)) throw new Error('Needs an approved code review');
   if (st.verdict !== 'approve') throw new Error(st.verdict === 'changes' ? 'The independent review asks for changes' : st.verdict === 'stale' ? 'The independent review is for an older commit' : 'Waiting for the independent review');
   if (st.ci !== 'green') throw new Error('Waiting for green CI');
-  const rec = await recordApproval(p, 'merge', recordItems(r));
+  const rec = await recordApproval(p, 'merge', prItems(r));
   const by = rec?.text;
   const reqIds = r.reqIds || [];
   const done = (x: Project): Project => ({
