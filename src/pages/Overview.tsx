@@ -1,5 +1,5 @@
 import { missingToken, tokenFor } from '../token';
-import { useUnconfirmed } from '../approvals';
+import { featureActionState, NOT_ALLOWED, useFeatureAction, useUnconfirmed } from '../approvals';
 import { useState } from 'react';
 import { go } from '../App';
 import { syncLabel, syncNow, useSync } from '../autosync';
@@ -21,6 +21,7 @@ const COL_CLS = (c: FeatureStage) => (c === 'done' ? 'tone-success' : STAGE_INFO
 
 /** Create a feature from a raw idea and let the Ideation agent shape it. */
 export function createFeature(p: Project, idea: string, name?: string) {
+  if (!featureActionState(p, 'new').allowed) throw new Error(NOT_ALLOWED); // REQ-127 AC1: the roles may have changed
   const id = nextFeatureId(p.spec.features);
   store.spec(p.id, (s) => ({ ...s, features: [...s.features, { id, name: name?.trim() || featureName(idea), idea: { ...emptyIdea(), intent: idea.trim() }, createdAt: now() }] }));
   startRun(p.id, 'ideation', idea.trim(), { featureId: id });
@@ -34,6 +35,7 @@ export function OverviewPage({ p }: { p: Project }) {
   const [idea, setIdea] = useState('');
   const [name, setName] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+  const add = useFeatureAction(p, 'new'); // REQ-127 AC1: PO, BA or the super admin
   const connected = !!tokenFor(p) && !!p.repo && !p.demo; // F-015 REQ-034: project token for members
   const sync = useSync(p.id);
   const sl = syncLabel(sync, p.dirty);
@@ -66,19 +68,20 @@ export function OverviewPage({ p }: { p: Project }) {
         right={<>
           {p.repo && <a className="btn secondary sm" href={p.repo.htmlUrl} target="_blank" rel="noreferrer">Repository ↗</a>}
           {p.repo?.pagesUrl && <a className="btn secondary sm" href={p.repo.pagesUrl} target="_blank" rel="noreferrer">Live site ↗</a>}
-          <Button variant="accent" onClick={() => setAdding(true)}>+ New feature</Button>
+          {!add.allowed && <span id="new-feature-hint" className="body-sm t-tertiary">{add.hint}</span>}
+          <Button variant="accent" disabled={!add.allowed} aria-describedby={add.allowed ? undefined : 'new-feature-hint'} onClick={() => setAdding(true)}>+ New feature</Button>
         </>}
       />
 
       <DeleteNotice pid={p.id} />
 
-      {adding && (
+      {adding && add.allowed && (
         <section className="card pad-xl stack gap-md" style={{ borderColor: 'var(--color-bg-accent)' }}>
           <h2 className="h3">New feature</h2>
           <Field label="Idea / business outcome" help="One feature = one outcome. The Ideation agent turns it into a brief you approve."><textarea className="textarea" autoFocus value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="e.g. Let friends comment on a shared trip so more travellers come back weekly" /></Field>
           <Field label="Short name (optional)"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Trip comments" /></Field>
           <div className="row gap-sm">
-            <Button variant="accent" disabled={idea.trim().length < 8} onClick={() => { const id = createFeature(p, idea, name); setAdding(false); setIdea(''); setName(''); go(`/p/${p.id}/f/${id}/idea`); }}>Create & shape idea</Button>
+            <Button variant="accent" disabled={idea.trim().length < 8} onClick={() => run(async () => { const id = createFeature(p, idea, name); setAdding(false); setIdea(''); setName(''); go(`/p/${p.id}/f/${id}/idea`); })}>Create & shape idea</Button>
             <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
           </div>
         </section>
@@ -93,7 +96,9 @@ export function OverviewPage({ p }: { p: Project }) {
           </div>
         </div>
         {!feats.length ? (
-          <button className="action-card recommended" onClick={() => setAdding(true)} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">Add your first feature</div><div className="t-secondary">Each feature runs through Idea → Requirements → Test cases → Build → Release on its own, so several can move in parallel.</div></button>
+          // REQ-127 AC1: the empty board's call to action follows the same rule as "+ New feature".
+          <button className="action-card recommended" disabled={!add.allowed} aria-describedby={add.allowed ? undefined : 'first-feature-hint'} onClick={() => setAdding(true)} style={{ padding: 24 }}><Badge tone="accent">Start</Badge><div className="h3">Add your first feature</div><div className="t-secondary">Each feature runs through Idea → Requirements → Test cases → Build → Release on its own, so several can move in parallel.</div>
+            {!add.allowed && <div id="first-feature-hint" className="body-sm t-tertiary">{add.hint}</div>}</button>
         ) : (
           <div className="kanban">
             {COLUMNS.map((c) => {

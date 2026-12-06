@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { firebaseEnabled, getSession, loadApprovalEvidence, projectKey, useSession, writeApprovalRecord } from './firebase';
 import { store, useStore } from './store';
-import { approvalBy, approvalPath, baselineFrom, canPass, checksApprovals, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type Gate, type GateSource, type TeamRole } from './team';
+import { approvalBy, approvalPath, baselineFrom, canPass, checksApprovals, featureActionCheck, gateCheck, gateSource, gatesApply, unconfirmedApprovals, type BaselineApproval, type FeatureAction, type Gate, type GateSource, type TeamRole } from './team';
 import { pickedRoles, type Project } from './types';
 
 /** Gates use the team's roles on real (GitHub) projects whenever sign-in is on, and fail closed until the person is signed in. */
@@ -39,6 +39,11 @@ export function gateState(p: Pick<Project, 'repo' | 'demo'>, gate: Gate): { allo
 
 /** Re-render a component when the session or the picked roles change (the sidebar's roles control, REQ-123 AC2). */
 export const useGate = (p: Pick<Project, 'repo' | 'demo'>, gate: Gate) => { useSession(); useStore(); return gateState(p, gate); };
+
+/** REQ-127: may this person add, archive or delete a feature here? `hint` is the disabled button's text. */
+export const featureActionState = (p: Pick<Project, 'repo' | 'demo'>, a: FeatureAction) => { const me = myRoles(p); return featureActionCheck(a, me.source, me.roles, me.superAdmin); };
+/** featureActionState, re-rendered when the session or the picked roles change. */
+export const useFeatureAction = (p: Pick<Project, 'repo' | 'demo'>, a: FeatureAction) => { useSession(); useStore(); return featureActionState(p, a); };
 
 export const NOT_ALLOWED = 'Not allowed for your roles';
 

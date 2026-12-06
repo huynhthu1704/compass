@@ -2,6 +2,7 @@
 import { missingToken, tokenFor } from '../token';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { go } from '../App';
+import { useFeatureAction } from '../approvals';
 import { canConfirmDelete, deleteFeature, deleteSummary, removeFeature, type DeleteGitHub, type DeleteResult, type IssueRef } from '../deleteFeature';
 import { specFiles } from '../framework';
 import { github } from '../github';
@@ -61,6 +62,7 @@ export function DeleteFeatureDialog({ p, fid, onClose }: { p: Project; fid: stri
   const live = !p.demo && !!p.repo && !!token;
   const needsGitHub = !p.demo && !!p.repo && !token;
   const [typed, setTyped] = useState('');
+  const allowed = useFeatureAction(p, 'delete'); // REQ-127 AC3: checked again here, in case the roles changed
   const [issues, setIssues] = useState<IssueRef[] | null>(live ? null : []);
   const [issueErr, setIssueErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -98,7 +100,7 @@ export function DeleteFeatureDialog({ p, fid, onClose }: { p: Project; fid: stri
 
   if (!f) return null;
   const s = deleteSummary(p, fid, issues || []);
-  const ok = canConfirmDelete(typed, fid) && !busy && !needsGitHub;
+  const ok = canConfirmDelete(typed, fid) && !busy && !needsGitHub && allowed.allowed;
 
   const confirm = async () => {
     if (!ok) return;
@@ -171,12 +173,13 @@ export function DeleteFeatureDialog({ p, fid, onClose }: { p: Project; fid: stri
           <input id="delete-confirm" ref={input} className="input" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') confirm(); }} />
           {needsGitHub && <div className="help error">{missingToken(p) ? `${missingToken(p)} The feature's files and issues are removed only with a token.` : "Connect GitHub first (Connections), so the feature's files and issues are removed too."}</div>}
           {!canConfirmDelete(typed, fid) && <div className="help">Delete stays off until the text is exactly {fid}.</div>}
+          {!allowed.allowed && <div id="delete-role-hint" className="help error">{allowed.hint}</div>}
           {error && <div className="help error" role="alert">{error}</div>}
         </div>
 
         <div className="dialog-actions">
           <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-          <button className="btn danger-solid" onClick={confirm} disabled={!ok}>{busy ? 'Deleting…' : 'Delete feature'}</button>
+          <button className="btn danger-solid" onClick={confirm} disabled={!ok} aria-describedby={allowed.allowed ? undefined : 'delete-role-hint'}>{busy ? 'Deleting…' : 'Delete feature'}</button>
         </div>
       </div>
     </div>

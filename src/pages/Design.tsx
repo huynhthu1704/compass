@@ -15,7 +15,7 @@ import { Badge, Button, DESIGN_STATUS_TONE, Field, OverrideBadge, PageHead, toas
 export function DesignPage({ p, fid }: { p: Project; fid: string }) {
   const { settings } = useStore();
   const f = featureOf(p, fid);
-  // REQ-081: the project's design files sit behind one button; only the admin gets the link to Project settings.
+  // REQ-081: the project's design files sit behind one button; only those who can edit the design links (REQ-080, REQ-128) get the link to Project settings.
   const session = useSession();
   const projectRoles = (p.repo && session.access.find((a) => a.id === projectKey(p.repo!))?.roles) || [];
   const admin = isDesignAdmin({ roles: pickedRoles(settings), signIn: session.status, superAdmin: session.superAdmin, projectRoles, demo: !!session.demo || !!p.demo });

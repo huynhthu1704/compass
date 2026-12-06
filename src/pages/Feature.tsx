@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { go } from '../App';
+import { featureActionState, useFeatureAction } from '../approvals';
 import { DeleteFeatureDialog } from '../components/DeleteFeatureDialog';
 import { STATUS_TONE } from '../components/RunView';
 import { agent } from '../harness';
@@ -24,6 +25,7 @@ export const stagePath = (pid: string, fid: string, s: string) => (s === 'releas
 export function FeaturePage({ p, fid }: { p: Project; fid: string }) {
   const f = featureOf(p, fid);
   const [deleting, setDeleting] = useState(false);
+  const archive = useFeatureAction(p, 'archive'), del = useFeatureAction(p, 'delete'); // REQ-127 AC2, AC3
   if (!f) return <div className="empty">Feature not found.</div>;
   const st = stageStatus(p, fid), cur = featureStage(p, fid);
   const runs = featureRuns(p, fid);
@@ -35,8 +37,16 @@ export function FeaturePage({ p, fid }: { p: Project; fid: string }) {
       <div><Button variant="ghost" size="sm" onClick={() => go(`/p/${p.id}`)}>← Feature board</Button></div>
       <PageHead over={`${p.name} · ${f.id}${f.archived ? ' · archived' : ''}`} title={f.name} sub={f.idea.intent || 'No business intent yet.'}
         right={<>
-          <Button size="sm" variant="ghost" onClick={() => setF({ archived: !f.archived })}>{f.archived ? 'Unarchive' : 'Archive feature'}</Button>
-          <Button size="sm" variant="danger" onClick={() => setDeleting(true)}>Delete feature</Button>
+          {/* SCR-15: each hint sits under its own button. */}
+          <span className="stack gap-xs" style={{ alignItems: 'flex-end' }}>
+            <Button size="sm" variant="ghost" disabled={!archive.allowed} aria-describedby={archive.allowed ? undefined : 'archive-hint'}
+              onClick={() => featureActionState(p, 'archive').allowed && setF({ archived: !f.archived })}>{f.archived ? 'Unarchive' : 'Archive feature'}</Button>
+            {!archive.allowed && <span id="archive-hint" className="body-sm t-tertiary">{archive.hint}</span>}
+          </span>
+          <span className="stack gap-xs" style={{ alignItems: 'flex-end' }}>
+            <Button size="sm" variant="danger" disabled={!del.allowed} aria-describedby={del.allowed ? undefined : 'delete-hint'} onClick={() => setDeleting(true)}>Delete feature</Button>
+            {!del.allowed && <span id="delete-hint" className="body-sm t-tertiary">{del.hint}</span>}
+          </span>
         </>} />
       {deleting && <DeleteFeatureDialog p={p} fid={fid} onClose={() => setDeleting(false)} />}
 
