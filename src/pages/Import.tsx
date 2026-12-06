@@ -18,7 +18,7 @@ export async function importRepo(t: string, r: R, name = r.name) {
   let p = newProject({ name, description: r.description || '', repo: { ...ref, pagesUrl: pages?.html_url } });
   if (specFile) p = { ...p, spec: JSON.parse(specFile.content), specSha: specFile.sha, frameworkInstalled: true };
   const rel = await github.releases(t, ref).catch(() => []);
-  p.releases = rel.map((x) => ({ tag: x.tag_name, name: x.name || x.tag_name, url: x.html_url, date: x.published_at, prs: [] }));
+  p.releases = rel.filter((x) => !x.draft && x.published_at).map((x) => ({ tag: x.tag_name, name: x.name || x.tag_name, url: x.html_url, date: x.published_at!, prs: [] })); // drafts are not releases (REQ-126)
   store.addProject(p);
   toast('Indexing repository for RAG…');
   // Indexing is a convenience for the agents: a failure must not leave a half-imported project (the first agent run indexes it, rag.ensure).

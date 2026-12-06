@@ -2467,7 +2467,7 @@
       "featureId": "F-015",
       "title": "Release tags the merged changes and writes their release notes, without merging",
       "priority": "Must",
-      "status": "Approved",
+      "status": "In build",
       "intent": "compass/intent/2026-11-28-roles-permission-matrix.md",
       "story": "As a Delivery Manager or Product Owner, I want a release to name a version and tell people what changed, so that the release is a record of what went live rather than the step that makes it go live.",
       "ac": [
@@ -4117,6 +4117,18 @@
       "type": "Automated",
       "status": "Pass",
       "gherkin": "Given the code review and merge helpers in src/team.ts\nWhen the latest \"## Independent review\" comment from someone GitHub reports with write access to the repository (admin, maintain or write; read, triage, no access or a failed check is ignored) says APPROVE for the PR head, CHANGES NEEDED, APPROVE for an older commit or for no named commit, or is missing\nThen \"Approve code review\" is enabled only for APPROVE on the head, otherwise disabled with \"The independent review asks for changes\", \"The independent review is for an older commit\" or \"Waiting for the independent review\"\nAnd without the Dev role both buttons say \"Needs the Dev role\" first\nAnd \"Merge\" says \"Needs an approved code review\" until the review is approved for the current head, then the independent review hint while it no longer says APPROVE, then \"Waiting for green CI\" while a check runs or fails, and is enabled once every check passed; a code review approval covers only the head it names\nAnd in the demo or sign-in off an approval writes no record, and a role that does not own the gate is refused"
+    },
+    {
+      "id": "TC-543",
+      "reqIds": [
+        "REQ-126",
+        "REQ-124",
+        "REQ-125"
+      ],
+      "title": "Release lists what was merged since the last release, with who merged it, and who edits the notes",
+      "type": "Automated",
+      "status": "Pass",
+      "gherkin": "Given the release helpers in src/releaseList.ts, published and draft releases, merged, open and closed pull requests and the Firebase approval records\nWhen the rows are built\nThen only pull requests whose merge commit lies between the last published release's tag and the head that is tagged are listed, newest first (the first release: everything merged except commits after that head), so one merged after the page was read is listed in the next release, and drafts do not count as a release\nAnd each reads \"Merged by <email> (<role>)\" from the merge record naming \"PR#<n>\", \"Merged in Compass\" when this browser merged it without records, else \"Merged on GitHub\"\nAnd \"Self-reviewed\" is shown when the review record and the build record of the same run (\"RUN#<id>\") have the same email, falling back to a build record for the same items when no build record names the run\nAnd a pull request merged on GitHub reads \"Merged on GitHub\" even when its run is in this browser, each row names its feature and requirement ids from the branch, and the publisher's audit line replaces any typed into the notes\nAnd open compass/ pull requests are named with \"Not merged yet: a Dev merges it after the code review (REQ-125)\"\nAnd the notes can be edited by DM, PO, Ops (team or picked) and the super admin, others get \"Needs the DM, PO or Ops role\"\nAnd with nothing merged the page says \"Nothing to release yet — merge a reviewed pull request first\""
     }
   ],
   "decisions": [

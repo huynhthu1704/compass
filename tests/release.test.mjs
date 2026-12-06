@@ -1,0 +1,102 @@
+// F-015 Release from GitHub and Firebase (REQ-126, REQ-124 AC3, REQ-125 AC5, REQ-129) — TC-543.
+// src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { branchIds, canEditNotes, draftNotes, lastPublished, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
+import { isOverride } from '../src/team.ts';
+
+const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, merge_commit_sha: merged_at && `sha${number}`, head: { ref }, base: { ref: base } });
+const rec = (gate, email, role, items) => ({ gate, email, role, items });
+
+test('TC-543 (REQ-126 AC1, REQ-124 AC3, REQ-125 AC5): merged since the last release, with who merged and Self-reviewed', () => {
+  assert.equal(prItem(42), 'PR#42');
+  const releases = [
+    { tag_name: 'v0.3.0', draft: true, published_at: null },
+    { tag_name: 'v0.2.0', draft: false, published_at: '2026-12-01T10:00:00Z' },
+    { tag_name: 'v0.1.0', draft: false, published_at: '2026-11-01T10:00:00Z' },
+  ];
+  assert.deepEqual(lastPublished(releases), { tag: 'v0.2.0', at: '2026-12-01T10:00:00Z' }, 'drafts do not count');
+  assert.equal(lastPublished([{ tag_name: 'v0.1.0', draft: true, published_at: null }]), null);
+
+  const records = [
+    rec('build', 'dev@example.com', 'Dev', ['REQ-001']),
+    rec('review', 'Dev@Example.com', 'Dev', ['REQ-001', 'PR#1']),
+    rec('merge', 'dev@example.com', 'Dev', ['REQ-001', 'PR#1']),
+    rec('build', 'dev@example.com', 'Dev', ['REQ-002']),
+    rec('review', 'dev2@example.com', 'Dev', ['REQ-002', 'PR#2']),
+    rec('merge', 'boss@example.com', 'super admin', ['REQ-002', 'PR#2']),
+  ];
+  assert.deepEqual(mergeInfo(1, records), { by: 'dev@example.com (Dev)', self: true }, 'the Dev who built it reviewed it');
+  assert.deepEqual(mergeInfo(2, records), { by: 'boss@example.com (super admin)', self: false }, 'another Dev reviewed it');
+  assert.ok(isOverride(mergeInfo(2, records).by), 'a super admin merge is an override (REQ-129)');
+  assert.deepEqual(mergeInfo(3, records), { self: false }, 'no records: merged on GitHub');
+  assert.deepEqual(mergeInfo(1, []), { self: false }, 'sign-in off: no records');
+  assert.equal(mergeInfo(12, [rec('merge', 'x@example.com', 'Dev', ['PR#1'])]).by, undefined, 'PR#1 is not PR#12');
+
+  const prs = [pr(1, '2026-12-03T10:00:00Z'), pr(2, '2026-12-04T10:00:00Z'), pr(3, '2026-12-05T10:00:00Z', 'feature/x'),
+    pr(4, null), pr(5, '2026-11-20T10:00:00Z'), pr(6, '2026-12-05T11:00:00Z', 'compass/x', 'develop'), pr(7, '2026-12-02T10:00:00Z')];
+  const rows = releaseRows(prs, records, { in: ['sha1', 'sha2', 'sha3', 'sha6', 'sha7'] }, 'main', [7]);
+  assert.deepEqual(rows.map((r) => r.number), [3, 2, 1, 7], 'merged into main since the last release, newest first; closed unmerged and older ones left out');
+  assert.deepEqual(rows.map(mergedLabel), ['Merged on GitHub', 'Merged by boss@example.com (super admin)', 'Merged by dev@example.com (Dev)', 'Merged in Compass']);
+  assert.deepEqual(rows.map((r) => r.self), [false, false, true, false]);
+  assert.equal(releaseRows(prs, [], {}, 'main').length, 5, 'no release yet: everything merged into main');
+  assert.equal(releaseRows([], records, {}, 'main').length, 0);
+});
+
+test('TC-543 (REQ-126 AC2, AC3, AC5): open Compass pull requests, who edits the notes, nothing to release', () => {
+  assert.deepEqual(notMergedYet([{ number: 8, head: { ref: 'compass/f-001-req-008-x' } }, { number: 9, head: { ref: 'dependabot/npm' } }]), [8]);
+  assert.equal(NOT_MERGED_NOTICE, 'Not merged yet: a Dev merges it after the code review (REQ-125)');
+  assert.equal(NOTHING_TO_RELEASE, 'Nothing to release yet — merge a reviewed pull request first');
+  for (const r of ['DM', 'PO', 'Ops']) {
+    assert.deepEqual(canEditNotes('team', [r]), { allowed: true }, `${r} on the team`);
+    assert.deepEqual(canEditNotes('picked', [r]), { allowed: true }, `${r} picked`);
+  }
+  for (const r of ['BA', 'UX', 'Dev', 'QA', 'Admin']) assert.deepEqual(canEditNotes('team', [r]), { allowed: false, hint: 'Needs the DM, PO or Ops role' }, r);
+  assert.equal(canEditNotes('team', [], true).allowed, true, 'the super admin');
+  assert.equal(canEditNotes('picked', [], true).allowed, false, 'the super admin bypass needs the team source');
+  assert.equal(canEditNotes('open', []).allowed, true, 'a local project while signed in');
+  const notes = draftNotes('v0.3.0', [{ number: 2, title: 'Share a trip' }, { number: 1, title: 'Sign in' }]);
+  assert.match(notes, /^## v0\.3\.0\n\n- Share a trip \(#2\)\n- Sign in \(#1\)\n/);
+});
+
+test('TC-543 (REQ-124 AC3, REQ-125 AC5, REQ-126 AC1/AC4): self-review per run, GitHub merges, ids and the audit line', () => {
+  assert.equal(runItem('r1'), 'RUN#r1');
+  // Two runs of the same requirement: Ann built run a, Bob built run b and reviewed run a — not a self-review.
+  const records = [
+    rec('build', 'ann@example.com', 'Dev', ['REQ-001', 'RUN#a']),
+    rec('build', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b']),
+    rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#a', 'PR#1']),
+    rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b', 'PR#2']),
+  ];
+  assert.equal(mergeInfo(1, records).self, false, 'Bob reviewed Ann\'s run of the same requirement');
+  assert.equal(mergeInfo(2, records).self, true, 'Bob reviewed his own run');
+  // Records written before runs were named: the old rule, against build records without a run only.
+  const legacy = [rec('build', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#b']), rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'PR#3'])];
+  assert.equal(mergeInfo(3, legacy).self, false, 'a named build record is never matched by items alone');
+  assert.equal(mergeInfo(3, [rec('build', 'bob@example.com', 'Dev', ['REQ-001']), legacy[1]]).self, true, 'legacy records still match');
+  // A run build-approved before runs were named, reviewed after: no build record names RUN#c, so the items rule decides.
+  const inFlight = [rec('build', 'bob@example.com', 'Dev', ['REQ-001']), rec('review', 'bob@example.com', 'Dev', ['REQ-001', 'RUN#c', 'PR#5'])];
+  assert.equal(mergeInfo(5, inFlight).self, true, 'a pull request open when runs got named is still Self-reviewed');
+  assert.equal(mergeInfo(5, [rec('build', 'ann@example.com', 'Dev', ['REQ-001']), inFlight[1]]).self, false);
+
+  // A pull request merged on GitHub is never "Merged in Compass", even when the run exists here (REQ-125 AC5).
+  const rows = releaseRows([pr(4, '2026-12-05T10:00:00Z', 'compass/f-002-req-004-req-005-share')], [], {}, 'main', []);
+  assert.equal(mergedLabel(rows[0]), 'Merged on GitHub');
+  assert.equal(rows[0].ids, 'F-002 · REQ-004, REQ-005');
+  assert.equal(branchIds('feature/x'), '');
+  assert.equal(branchIds('compass/f-015-share'), 'F-015');
+
+  // The publisher's audit line replaces any typed into the shared draft.
+  assert.equal(stripAudit('## v1\n\n- A (#1)\nMade in Compass by eve@example.com (PO)\n'), '## v1\n\n- A (#1)');
+});
+
+test('TC-543 (REQ-126 AC1, AC4): a release holds commits, not times — a merge after the page was read is listed next time', () => {
+  // The DM reads the page at head H1 (#1, #2 merged). #7 is merged before the DM clicks Release: the tag goes at H1.
+  const prs = [pr(1, '2026-12-05T09:00:00Z'), pr(2, '2026-12-05T09:30:00Z'), pr(7, '2026-12-05T10:05:00Z')];
+  const first = releaseRows(prs, [], { out: ['sha7'] }, 'main');
+  assert.deepEqual(first.map((r) => r.number), [2, 1], 'first release: commits pushed after the head are left out');
+  // The next release compares the v0.1.0 tag (H1) with the new head: #7 is listed, though merged before v0.1.0 was published.
+  const next = releaseRows(prs, [], { in: ['sha7'] }, 'main');
+  assert.deepEqual(next.map((r) => r.number), [7]);
+  assert.deepEqual(releaseRows([{ ...pr(8, '2026-12-05T11:00:00Z'), merge_commit_sha: null }], [], { in: ['sha8'] }, 'main'), [], 'no merge commit: not in the range');
+});
