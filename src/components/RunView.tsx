@@ -293,7 +293,7 @@ function ReviewMergeCard({ p, r }: { p: Project; r: Run }) {
         {st && !settled && !closed && <Badge tone={VERDICT[st.verdict][1]}>{VERDICT[st.verdict][0]}</Badge>}
         {closed && <Badge tone="neutral">Closed</Badge>}
         {st?.live && !closed && <Badge tone={CI[st.ci][1]}>{CI[st.ci][0]}</Badge>}
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setTick((n) => n + 1)}>Refresh</Button></div>
+        {!settled && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setTick((n) => n + 1)}>Refresh</Button>}</div>
       {err && <div className="body-sm t-danger">{err}</div>}
       {!st && !err && <div className="body-sm t-tertiary">Loading the pull request, its checks and the independent review…</div>}
       {closed && <div className="body-sm t-secondary">{CLOSED_HINT}. Reopen it on GitHub, or start a new build.</div>}

@@ -2,7 +2,8 @@
 // src/releaseList.ts is pure (it imports only the pure src/team.ts), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { branchIds, canEditNotes, draftNotes, lastPublished, NOTES_CHANGED, notesToPublish, releaseAction, releaseHistory, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
+import { readFileSync } from 'node:fs';
+import { branchIds, canEditNotes, draftNotes, EMPTY_NOTES, lastPublished, NOTES_CHANGED, notesToPublish, releaseAction, releaseHistory, mergedLabel, mergeInfo, notMergedYet, NOT_MERGED_NOTICE, NOTHING_TO_RELEASE, prItem, releaseRows, runItem, stripAudit } from '../src/releaseList.ts';
 import { isOverride } from '../src/team.ts';
 
 const pr = (number, merged_at, ref = `compass/f-001-req-00${number}`, base = 'main') => ({ number, title: `Change ${number}`, html_url: `https://github.com/o/r/pull/${number}`, merged_at, merge_commit_sha: merged_at && `sha${number}`, head: { ref }, base: { ref: base } });
@@ -120,6 +121,20 @@ test('TC-543 (REQ-126 AC1, AC3, AC4, REQ-129): the last release by version, a fr
   assert.equal(notesToPublish('Mine', { body: 'Ops notes' }, rows, 'v0.2.0'), 'Mine');
   assert.equal(notesToPublish(null, { body: 'Ops notes' }, rows, 'v0.2.0'), 'Ops notes', 'the draft the page showed');
   assert.match(notesToPublish(null, null, rows, 'v0.2.0'), /^## v0\.2\.0\n\n- Share a trip \(#2\)/);
+  assert.equal(notesToPublish(null, { body: '' }, rows, 'v0.2.0'), '', 'an emptied draft stays empty, as the page shows it');
+  assert.equal(EMPTY_NOTES, 'The release notes are empty — write what is in this release first');
+
+  // An edit keeps the draft it started from, across a Refresh: the DM edits D1, Ops saves D2, the DM is refused, refreshes
+  // (the page now loads D2) and saves again — still refused, because the edit was based on D1.
+  const d2 = [rel('v0.2.0', null, true, { id: 7, body: 'D2' })];
+  const base = 'D1'; // stored when "Edit notes" was clicked
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', base), { refuse: NOTES_CHANGED }, 'before the refresh');
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', base), { refuse: NOTES_CHANGED }, 'after the refresh: the base is the edit\'s, not the reloaded draft');
+  assert.deepEqual(releaseAction(d2, 'v0.2.0', 'D2').update, 7, 'after Cancel and a new edit of D2');
+  const page = readFileSync(new URL('../src/pages/Release.tsx', import.meta.url), 'utf8');
+  assert.match(page, /onClick=\{\(\) => \{ setBase\(data\.draft \? data\.draft\.body : null\); setNotes\(text\); \}\}>Edit notes</, 'the base is taken when the edit starts');
+  assert.match(page, /saveNotes\(p, data!, text, baseNow\(\)\)/);
+  assert.match(page, /publishRelease\(p\.id, data!, notes \?\? kept, \(s\) => setLog\(\(l\) => \[\.\.\.l, s\]\), baseNow\(\)\)/);
 
   // The history is read from GitHub: every device shows the same, with the Override badge from the audit line.
   const hist = releaseHistory([

@@ -9,7 +9,7 @@ import { myRoles, recordApproval } from './approvals';
 import { loadApprovalEvidence, projectKey } from './firebase';
 import { github, GitHubError } from './github';
 import { getP, nextVersion } from './harness';
-import { canEditNotes, lastPublished, notesToPublish, mergedLabel, notMergedYet, NOTHING_TO_RELEASE, prItem, releaseAction, releaseHistory, releaseRows, stripAudit, type HistoryRow, type ReleaseRow } from './releaseList';
+import { canEditNotes, EMPTY_NOTES, lastPublished, notesToPublish, mergedLabel, notMergedYet, NOTHING_TO_RELEASE, prItem, releaseAction, releaseHistory, releaseRows, stripAudit, type HistoryRow, type ReleaseRow } from './releaseList';
 import { now, store } from './store';
 import { withAudit } from './team';
 import { gateAudit, missingToken, tokenFor } from './token';
@@ -72,13 +72,15 @@ export async function loadRelease(p: Project): Promise<ReleaseData> {
 
 /** REQ-126 AC3: saves the notes as the GitHub draft release of `tag` (DM, PO or Ops). Returns the draft's id.
  *  In the demo and local projects there is no GitHub: the notes stay on this page until the release. */
-export async function saveNotes(p: Project, data: ReleaseData, body: string): Promise<{ id: number; body: string } | undefined> {
+/** `base`: the draft body the person's edit started from (null: there was no draft). A save is refused when the draft on
+ *  GitHub is no longer that base, even after the page reloaded, so an edit never overwrites notes its author has not seen. */
+export async function saveNotes(p: Project, data: ReleaseData, body: string, base: string | null = data.draft ? data.draft.body : null): Promise<{ id: number; body: string } | undefined> {
   const me = myRoles(p), ok = canEditNotes(me.source, me.roles, me.superAdmin);
   if (!ok.allowed) throw new Error(ok.hint);
   if (!data.live) return undefined;
   const t = needToken(p), repo = p.repo!;
   // Read again: someone may have saved the first draft, or released this version, since this page loaded.
-  const act = releaseAction(await github.releases(t, repo), data.tag, data.draft ? data.draft.body : null);
+  const act = releaseAction(await github.releases(t, repo), data.tag, base);
   if ('refuse' in act) throw new Error(act.refuse);
   const rel = 'update' in act ? await github.updateRelease(t, repo, act.update, { body }) : await github.createRelease(t, repo, data.tag, data.tag, body, true, data.head);
   return { id: rel.id, body };
@@ -86,13 +88,14 @@ export async function saveNotes(p: Project, data: ReleaseData, body: string): Pr
 
 /** REQ-126 AC4: records the release approval (DM or PO, or the super admin), then tags the version and publishes the
  *  notes. It never merges a pull request. Marks the released runs done and adds the release to this project. */
-export async function publishRelease(pid: string, data: ReleaseData, edited: string | null, onStep: (s: string) => void): Promise<string> {
+export async function publishRelease(pid: string, data: ReleaseData, edited: string | null, onStep: (s: string) => void, base: string | null = data.draft ? data.draft.body : null): Promise<string> {
   const p = getP(pid);
   if (!data.rows.length) throw new Error(NOTHING_TO_RELEASE);
   // Read again before anything is recorded: a second click (another tab or person) must not overwrite a published
   // release, and a draft saved since this page loaded is the one published, not left behind.
-  const act = data.live ? releaseAction(await github.releases(needToken(p), p.repo!), data.tag, data.draft ? data.draft.body : null) : null;
+  const act = data.live ? releaseAction(await github.releases(needToken(p), p.repo!), data.tag, base) : null;
   if (act && 'refuse' in act) throw new Error(act.refuse);
+  if (!notesToPublish(edited, act && 'update' in act ? act : data.draft || null, data.rows, data.tag).trim()) throw new Error(EMPTY_NOTES);
   const rec = await recordApproval(p, 'release', data.rows.filter((r) => r.number).map((r) => prItem(r.number)));
   const by = rec?.text;
   const prs = data.rows.map((r) => r.number).filter(Boolean);

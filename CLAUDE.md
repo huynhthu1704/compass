@@ -18,4 +18,5 @@ single place for lessons. Keep this file under one page.
 - **Never trust an agent's own labels when its output is applied** (ids, "create" vs "update", which file): check them against the quotes, the change set and the repository. Three reviews of #69 found the same gap.
 - **A security claim must name the write path it guards** (Firestore rules never see GitHub commits; dates and names in the repo are set by whoever commits). Two reviews of #74 found an overstated guarantee.
 - **New F/REQ/TC ids must be free on main *and* every open branch** (`git fetch`, then grep each branch's spec.json; check-spec does not catch duplicate TC ids). Parallel sessions collided twice on F-013/REQ-020+ and on TC-101–103.
+- **A conflict check compares with what the person saw, not what the page last loaded:** keep the base an edit started from across reloads. Two reviews of #182 found the same lost update.
 - **"Closes #N" only in the build that meets every acceptance criterion of that issue;** earlier builds say "Part of #N" and name the build that closes it. Two reviews of #177 found it.

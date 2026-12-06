@@ -17,6 +17,10 @@ export function ReleasePage({ p }: { p: Project }) {
   const [err, setErr] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null); // null: not being edited
   const [kept, setKept] = useState<string | null>(null);   // demo and local projects: the saved notes stay on this page
+  // The draft an open edit started from (undefined: not editing). Kept across reloads, so the edit is compared with what
+  // its author saw, never with a draft loaded later (a Refresh while editing).
+  const [base, setBase] = useState<string | null | undefined>(undefined);
+  const baseNow = () => (base !== undefined ? base : data?.draft ? data.draft.body : null);
   const [tick, setTick] = useState(0);
   const [log, setLog] = useState<string[]>([]);
   const [wf, setWf] = useState<WF | null>(null);
@@ -42,14 +46,14 @@ export function ReleasePage({ p }: { p: Project }) {
   const text = notes ?? kept ?? data?.draft?.body ?? (data ? draftNotes(data.tag, data.rows) : '');
   const ship = () => run(async () => {
     setLog([]);
-    const t = await publishRelease(p.id, data!, notes ?? kept, (s) => setLog((l) => [...l, s])); // null: not edited here
-    setLog((l) => [...l, `✓ Released ${t}`]); setNotes(null); setKept(null); setTick((n) => n + 1);
+    const t = await publishRelease(p.id, data!, notes ?? kept, (s) => setLog((l) => [...l, s]), baseNow()); // null: not edited here
+    setLog((l) => [...l, `✓ Released ${t}`]); setNotes(null); setBase(undefined); setKept(null); setTick((n) => n + 1);
     return `Released ${t}`;
   });
   const save = () => run(async () => {
-    const d = await saveNotes(p, data!, text);
+    const d = await saveNotes(p, data!, text, baseNow());
     if (d) setData((x) => x && { ...x, draft: d });
-    setKept(d ? null : text); setNotes(null);
+    setKept(d ? null : text); setNotes(null); setBase(undefined);
     return data!.live ? `Draft notes saved on GitHub for ${data!.tag}` : 'Notes kept for this release (demo)';
   });
   const nothing = !!data && !data.rows.length;
@@ -88,8 +92,8 @@ export function ReleasePage({ p }: { p: Project }) {
           <div className="row gap-sm wrap"><h3 className="h4 grow">Release notes · {data.draft ? 'draft on GitHub' : 'draft'}</h3>
             {!notesGate.allowed && <span id="notes-hint" className="body-sm t-tertiary">{notesGate.hint}</span>}
             {notes === null
-              ? <Button variant="secondary" size="sm" disabled={busy || !notesGate.allowed} aria-describedby={notesGate.allowed ? undefined : 'notes-hint'} onClick={() => setNotes(text)}>Edit notes</Button>
-              : <><Button variant="secondary" size="sm" disabled={busy} onClick={save}>Save notes</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => setNotes(null)}>Cancel</Button></>}
+              ? <Button variant="secondary" size="sm" disabled={busy || !notesGate.allowed} aria-describedby={notesGate.allowed ? undefined : 'notes-hint'} onClick={() => { setBase(data.draft ? data.draft.body : null); setNotes(text); }}>Edit notes</Button>
+              : <><Button variant="secondary" size="sm" disabled={busy} onClick={save}>Save notes</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => { setNotes(null); setBase(undefined); }}>Cancel</Button></>}
           </div>
           {notes === null ? <pre className="panel body-sm" style={{ whiteSpace: 'pre-wrap' }}>{text}</pre>
             : <textarea className="textarea mono" aria-label="Release notes" style={{ minHeight: 160, fontSize: 13 }} value={notes} onChange={(e) => setNotes(e.target.value)} />}
@@ -108,7 +112,8 @@ export function ReleasePage({ p }: { p: Project }) {
           <h2 className="h3">Releases</h2>
           {/* A GitHub project reads its history from GitHub, so a release published on another device shows here too, with
               its Override badge from the audit line at the end of the notes (REQ-129). The demo and local projects keep theirs. */}
-          {data?.history ? (data.history.length ? data.history.map((r) => (
+          {live && !data?.history ? <div className="body-sm t-tertiary">{err ? 'The release history could not be read from GitHub.' : 'Loading…'}</div>
+          : data?.history ? (data.history.length ? data.history.map((r) => (
             <div key={r.tag} className="row gap-sm"><Badge tone="success">{r.tag}</Badge><span className="body-sm grow">{r.prs.map((n) => `#${n}`).join(', ') || '—'}</span><OverrideBadge by={r.by} /><span className="mono-sm t-tertiary">{ago(r.date)}</span><a className="btn ghost sm" href={r.url} target="_blank" rel="noreferrer">↗</a></div>
           )) : <div className="body-sm t-tertiary">No releases yet.</div>)
           : p.releases.length ? p.releases.map((r) => (

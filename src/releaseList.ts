@@ -42,7 +42,7 @@ export function lastPublished(releases: { draft?: boolean; published_at: string 
 /** REQ-126 AC3/AC4: what saving or publishing does with the release of `tag`, read again just before: refuse when that
  *  version was published meanwhile (another tab or person), update the draft that exists now (perhaps saved by someone
  *  else since the page loaded), else create the release. */
-export const NOTES_CHANGED = 'The release notes changed on GitHub since this page loaded — refresh to see them';
+export const NOTES_CHANGED = 'The release notes changed on GitHub since you opened them — copy your changes, then Cancel and Refresh to see them';
 export function releaseAction(releases: { id: number; draft?: boolean; tag_name: string; body?: string | null }[], tag: string, loaded: string | null): { refuse: string } | { update: number; body: string } | { create: true } {
   if (releases.some((r) => !r.draft && r.tag_name === tag)) return { refuse: `${tag} was already released — refresh the page` };
   const draft = releases.find((r) => r.draft && r.tag_name === tag);
@@ -53,9 +53,10 @@ export function releaseAction(releases: { id: number; draft?: boolean; tag_name:
 }
 
 /** The notes a release publishes: the publisher's own edit, else the draft (the one this page showed: releaseAction
- *  refuses one changed since), else the first draft built from the list. */
+ *  refuses one changed since; an emptied draft stays empty, as the page shows it), else the first draft built from the list. */
 export const notesToPublish = (edited: string | null, current: { body: string } | null, rows: Pick<ReleaseRow, 'number' | 'title'>[], tag: string) =>
-  edited ?? (current?.body || draftNotes(tag, rows));
+  edited ?? current?.body ?? draftNotes(tag, rows);
+export const EMPTY_NOTES = 'The release notes are empty — write what is in this release first';
 
 /** The published releases read from GitHub, newest first, so every device shows the same history: the pull requests
  *  named in the notes ("(#12)") and who released it, from the audit line at the end of the notes (REQ-042; the Override
