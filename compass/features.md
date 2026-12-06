@@ -21,5 +21,6 @@ Each feature is one business intent moving through Idea → Requirements → Tes
 | [F-017 Collapsible agent trace](features/F-017.md) | Build | [Approved](design/F-017.md) | 1 | 2 |
 | [F-015 Team access: Google sign-in, project teams and roles](features/F-015.md) | Release | [Approved](design/F-015.md) | 18 | 32 |
 | [F-022 Version number and version history](features/F-022.md) | Design | [—](design/F-022.md) | 2 | 2 |
+| [F-023 Design mock-ups and feedback](features/F-023.md) | Requirements | [—](design/F-023.md) | 10 | 0 |
 
 **Tech stack:** React 19 + TypeScript + Vite single-page app (runs in the browser, no server); GitHub REST API and the Claude API; node:test for the checking scripts; GitHub Pages deploy

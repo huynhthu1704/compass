@@ -1,6 +1,6 @@
 # Intent: Design mock-ups made by the portal, with feedback in the portal
 
-Status: Draft
+Status: Approved (by the Product Owner, 2026-12-06, in chat: "approve, draft the requirements and ADR-030")
 Requested: 2026-12-06 by the Product Owner, in chat
 
 ## Business need
@@ -61,7 +61,7 @@ $1–3 per typical feature for the first draft on Claude Opus 5.5, and about $0.
   `human-approved` label.
 - Small pull requests (≤ 12 files): mock-ups, feedback and the Claude Design handoff ship as separate builds.
 - Changes the rule that the design is drawn in Figma (AGENTS.md step 1b, `compass/design/README.md`, ADR-004,
-  ADR-007, ADR-021): a new decision, ADR-030, is added when this intent is approved.
+  ADR-007, ADR-021): decided in ADR-030.
 
 ## Signal to watch
 How many feedback rounds a feature's design takes before it is approved, and its cost in tokens. No target.
@@ -75,4 +75,14 @@ How many feedback rounds a feature's design takes before it is approved, and its
 - Turning a mock-up into the app's code; the Dev agent keeps building from the approved design.
 
 ## Requirements
-<filled after approval: REQ-130 … — title (#issue)>
+Drafts, waiting for the Product Owner's approval (issues are opened once approved):
+- REQ-130 — The Design agent drafts an HTML mock-up of each screen
+- REQ-131 — The Design page shows the mock-ups in a safe preview
+- REQ-132 — Every agent run shows its input, output and cached tokens
+- REQ-133 — Comment on a screen, or pin a comment to a part of it
+- REQ-134 — The Design agent revises only the screen that was commented
+- REQ-135 — Screen versions: compare and go back
+- REQ-136 — Approving a design records each screen's version
+- REQ-137 — Screenshots of approved screens for requirement issues
+- REQ-138 — Refine a design in Claude Design
+- REQ-139 — A Claude Design canvas can be a screen's design
