@@ -9,7 +9,7 @@ import { now, store, useStore } from '../store';
 import { gateState, recordApproval, useUnconfirmed } from '../approvals';
 import { designRole } from '../team';
 import { pickedRoles, type Design, type DesignScreen, type Project } from '../types';
-import { Badge, Button, DESIGN_STATUS_TONE, Field, PageHead, toast } from '../ui';
+import { Badge, Button, DESIGN_STATUS_TONE, Field, OverrideBadge, PageHead, toast } from '../ui';
 
 
 export function DesignPage({ p, fid }: { p: Project; fid: string }) {
@@ -90,7 +90,7 @@ export function DesignPage({ p, fid }: { p: Project; fid: string }) {
             <div className="row gap-sm wrap">
               <h2 className="h4 grow">Design</h2>
               <Badge tone={DESIGN_STATUS_TONE[d.status]}>{d.status}</Badge>
-              {d.approvedBy && <span className="body-sm t-tertiary">by {d.approvedBy} · {d.approvedAt?.slice(0, 10)}</span>}
+              {d.approvedBy && <span className="body-sm t-tertiary">by {d.approvedBy} · {d.approvedAt?.slice(0, 10)}</span>}<OverrideBadge by={d.approvedBy} />
               {unconfirmed.some((u) => u.item === fid && u.gate === 'design') && <Badge tone="danger" title="No Firebase record confirms this approval">Unconfirmed — claims {d.approvedBy || 'no approver'}</Badge>}
             </div>
             {d.status === 'Approved' && <div className="body-sm">Coding is unlocked. <button className="btn ghost sm" onClick={() => go(`/p/${p.id}/f/${fid}/build`)}>Go to Build →</button></div>}

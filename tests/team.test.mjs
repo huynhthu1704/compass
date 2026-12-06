@@ -1,8 +1,9 @@
-// F-015 Team access (REQ-030 … REQ-036) — TC-060 … TC-064, TC-066, TC-071.
+// F-015 Team access (REQ-030 … REQ-036, REQ-122, REQ-123, REQ-129) — TC-060 … TC-064, TC-066, TC-071, TC-532, TC-534, TC-536.
 // src/team.ts is pure (types-only imports), so Node 22 runs it directly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
+import { readFileSync } from 'node:fs';
+import { LAST_ADMIN, accessFor, addMember, applyTeamOp, approvalBy, approvalSig, canReuseApproval, auditFor, auditLine, canAddProjects, canOpenConnections, newProjectOwnerProblem, ownerOf, peopleChanges, peopleRows, withSuperAdmin, withAudit, usesSharedSettings, workspaceSettings, checksApprovals, gateForAgent, gatesApply, sharedOpenProblem, recordItems, parseApprovedBy, projectVisible, startScreen, unconfirmedApprovals, missingTokenMessage, sharedToOpen, withReqsInBuild, approvedBy, baselineFrom, canPass, gateHint, GATE_ROLES, gateCheck, gateSource, isOverride, isSuperAdmin, membersFromDoc, pickToken, removeMember, setRoles, teamDoc } from '../src/team.ts';
 
 test('TC-060 (REQ-030): adding a person normalises the email and keeps several roles', () => {
   const r = addMember([], 'Ba@Example.com ', ['QA', 'BA']);
@@ -65,14 +66,14 @@ test('TC-064 (REQ-032, REQ-035): email matching picks the projects of a signed-i
 });
 
 test('TC-066 (REQ-033): role → gate rules, including several roles and the super admin', () => {
-  const gates = ['intent', 'requirements', 'design', 'tests', 'build', 'release', 'team'];
+  const gates = ['intent', 'requirements', 'design', 'tests', 'build', 'review', 'merge', 'release', 'team'];
   const allowed = (roles, sa = false) => gates.filter((g) => canPass(g, roles, sa));
   assert.deepEqual(allowed(['BA', 'QA']), ['requirements', 'tests']);
   assert.deepEqual(allowed(['UX']), ['design']);
   assert.deepEqual(allowed(['DM']), ['release']);
   assert.deepEqual(allowed(['PO']), ['intent', 'requirements', 'design', 'release']);
   assert.deepEqual(allowed(['Admin']), ['team']);
-  assert.deepEqual(allowed(['Dev']), ['build']);
+  assert.deepEqual(allowed(['Dev']), ['build', 'review', 'merge']); // REQ-122: code review stays with developers
   assert.deepEqual(allowed([]), []);
   assert.deepEqual(allowed([], true), gates);
   assert.equal(gateHint('design'), 'Needs the UX or PO role');
@@ -148,8 +149,8 @@ test('TC-064 (REQ-032 AC2): shared projects not on this device are offered to op
   assert.deepEqual(sharedToOpen(access, []).map((a) => a.id), ['a', 'b']);
 });
 
-test('TC-066 (REQ-033): approving an agent run passes the gate of its stage', () => {
-  assert.deepEqual(['ideation', 'requirements', 'designer', 'testdesign', 'coder', 'reviewer', 'release'].map(gateForAgent), ['intent', 'requirements', 'design', 'tests', 'build', 'build', 'release']);
+test('TC-066 (REQ-033, REQ-122 AC5): approving an agent run passes the gate of its stage', () => {
+  assert.deepEqual(['ideation', 'requirements', 'designer', 'testdesign', 'coder', 'reviewer', 'release'].map(gateForAgent), ['intent', 'requirements', 'design', 'tests', 'build', 'review', 'release']);
 });
 
 test('TC-071 (REQ-036, REQ-037 AC3): the record role is the role that owns the gate, or "super admin"', () => {
@@ -342,4 +343,68 @@ test('TC-085 (part, REQ-044 AC3, AC4): new and imported repositories only in the
   assert.match(newProjectOwnerProblem('acme', 'someone-else'), /Only repositories of acme/);
   assert.match(newProjectOwnerProblem('', 'acme'), /Set the GitHub account for new projects on Connections/);
   assert.match(newProjectOwnerProblem(undefined, 'acme'), /Connections/);
+});
+
+// ── REQ-122, REQ-123, REQ-129: one roles and permission matrix (ADR-029) ──
+const ALL_GATES = ['intent', 'requirements', 'design', 'tests', 'build', 'review', 'merge', 'release', 'team'];
+const ROLES = ['PO', 'BA', 'UX', 'QA', 'Dev', 'DM', 'Ops', 'Admin'];
+
+test('TC-532 (REQ-122): each gate is owned by the roles in the matrix, with review and merge gates', () => {
+  assert.deepEqual(GATE_ROLES, { intent: ['PO'], requirements: ['PO', 'BA'], design: ['UX', 'PO'], tests: ['QA'], build: ['Dev'], review: ['Dev'], merge: ['Dev'], release: ['DM', 'PO'], team: ['Admin'] });
+  const allowed = (roles) => ALL_GATES.filter((g) => canPass(g, roles, false));
+  const byRole = Object.fromEntries(ROLES.map((r) => [r, allowed([r])]));
+  assert.deepEqual(byRole, {
+    PO: ['intent', 'requirements', 'design', 'release'], BA: ['requirements'], UX: ['design'], QA: ['tests'],
+    Dev: ['build', 'review', 'merge'], DM: ['release'], Ops: [], Admin: ['team'],
+  });
+  assert.deepEqual(allowed(['QA', 'Dev']), ['tests', 'build', 'review', 'merge'], 'several roles add up');
+  assert.equal(gateHint('release'), 'Needs the DM or PO role');
+  assert.equal(gateHint('review'), 'Needs the Dev role');
+  assert.equal(gateHint('merge'), 'Needs the Dev role');
+  assert.deepEqual(approvalBy('dev@example.com', ['QA', 'Dev'], 'review', false), { role: 'Dev', text: 'dev@example.com (Dev)' });
+  assert.deepEqual(approvalBy('dm@example.com', ['DM'], 'release', false), { role: 'DM', text: 'dm@example.com (DM)' });
+  assert.equal(gateForAgent('reviewer'), 'review');
+  assert.equal(gateForAgent('coder'), 'build');
+});
+
+test('TC-534 (REQ-123): in the demo and with sign-in off, gates follow the picked roles', () => {
+  // Where the roles come from: the team on a gated project, the picked roles in the demo or with sign-in off.
+  assert.equal(gateSource({ gated: true, firebase: true, demoSession: false }), 'team');
+  assert.equal(gateSource({ gated: false, firebase: true, demoSession: true }), 'picked', 'demo');
+  assert.equal(gateSource({ gated: false, firebase: false, demoSession: false }), 'picked', 'sign-in off');
+  assert.equal(gateSource({ gated: false, firebase: true, demoSession: false }), 'open', 'local project while signed in');
+  const check = (roles) => Object.fromEntries(ALL_GATES.filter((g) => g !== 'team').map((g) => [g, gateCheck(g, 'picked', roles)]));
+  const qa = check(['QA']);
+  assert.deepEqual(Object.keys(qa).filter((g) => qa[g].allowed), ['tests']);
+  assert.equal(qa.design.hint, 'Needs the UX or PO role');
+  assert.equal(qa.build.hint, 'Needs the Dev role');
+  assert.equal(qa.release.hint, 'Needs the DM or PO role');
+  assert.equal(qa.tests.hint, undefined);
+  const poba = check(['PO', 'BA']);
+  for (const g of ['intent', 'requirements', 'design', 'release']) assert.equal(poba[g].allowed, true, g); // PO owns design with UX, release with DM
+  for (const g of ['tests', 'build']) assert.equal(poba[g].allowed, false, g);
+  assert.equal(gateCheck('tests', 'picked', [], true).allowed, false, 'the super admin bypass needs the team source');
+  assert.equal(gateCheck('tests', 'team', [], true).allowed, true);
+  assert.equal(gateCheck('tests', 'open', []).allowed, true);
+  // approvals.ts reads the picked roles and refuses a picked role that does not own the gate, without writing a record.
+  const src = readFileSync(new URL('../src/approvals.ts', import.meta.url), 'utf8');
+  assert.match(src, /gateCheck\(gate, source, pickedRoles\(store\.get\(\)\.settings\)\)/);
+  assert.match(src, /if \(!gated\(p\)\) \{ if \(!gateState\(p, gate\)\.allowed\) throw new Error\(NOT_ALLOWED\); return null; \}/);
+  assert.match(src, /useStore\(\); return gateState/, 'buttons follow a change of the picked roles without a reload');
+});
+
+test('TC-536 (REQ-129): the Override badge marks a super admin approval without an owning role', () => {
+  const sa = approvalBy('boss@example.com', [], 'design', true);
+  assert.equal(sa.text, 'boss@example.com (super admin)');
+  assert.equal(isOverride(sa.text), true);
+  const owning = approvalBy('boss@example.com', ['UX'], 'design', true);
+  assert.equal(owning.text, 'boss@example.com (UX)');
+  assert.equal(isOverride(owning.text), false, 'a super admin who holds an owning role gets no badge');
+  for (const x of [undefined, '', 'ba@example.com (BA)', '@octocat', 'UX', 'super admin']) assert.equal(isOverride(x), false, String(x));
+  assert.equal(isOverride(' boss@example.com (super admin) '), true);
+  const ui = readFileSync(new URL('../src/ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /OverrideBadge = \(\{ by \}[^\n]*isOverride\(by\)[^\n]*Override<\/Badge>/);
+  for (const page of ['Requirements', 'Design', 'Idea', 'Tests']) {
+    assert.match(readFileSync(new URL(`../src/pages/${page}.tsx`, import.meta.url), 'utf8'), /<OverrideBadge by=\{\w\.approvedBy\} \/>/, page);
+  }
 });
