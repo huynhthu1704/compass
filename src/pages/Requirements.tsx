@@ -6,7 +6,7 @@ import { autoAdvance } from '../harness';
 import { nextId, now, store } from '../store';
 import { recordApproval, useGate, useUnconfirmed } from '../approvals';
 import type { Project, Requirement } from '../types';
-import { Badge, Button, Field, PageHead, REQ_STATUS_TONE, toast } from '../ui';
+import { Badge, Button, Field, OverrideBadge, PageHead, REQ_STATUS_TONE, toast } from '../ui';
 
 
 export function RequirementsPage({ p, fid }: { p: Project; fid: string }) {
@@ -68,7 +68,7 @@ export function RequirementsPage({ p, fid }: { p: Project; fid: string }) {
                   <span className="grow" />
                   {r.status === 'Draft' && <Button size="sm" variant="secondary" disabled={!gate.allowed || approving} aria-describedby={gate.allowed ? undefined : `hint-${r.id}`} aria-label={`Approve ${r.id}`} onClick={() => void approve([r.id])}>Approve</Button>}
                   {r.status === 'Draft' && !gate.allowed && <span id={`hint-${r.id}`} className="body-sm t-tertiary">{gate.hint}</span>}
-                  {r.approvedBy && <span className="body-sm t-tertiary">Approved by {r.approvedBy}</span>}
+                  {r.approvedBy && <span className="body-sm t-tertiary">Approved by {r.approvedBy}</span>}<OverrideBadge by={r.approvedBy} />
                   {unconfirmed.some((u) => u.item === r.id) && <Badge tone="danger" title="No Firebase record confirms this approval">Unconfirmed — claims {r.approvedBy || 'no approver'}</Badge>}
                   <Button size="sm" variant="ghost" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Close' : 'Edit'}</Button>
                 </div>

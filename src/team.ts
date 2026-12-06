@@ -10,15 +10,18 @@ export const TEAM_ROLES: TeamRole[] = ['PO', 'BA', 'UX', 'QA', 'Dev', 'DM', 'Ops
 export interface Member { email: string; roles: TeamRole[] }
 
 /** The approval gates of the pipeline, plus managing the team and its token. */
-export type Gate = 'intent' | 'requirements' | 'design' | 'tests' | 'build' | 'release' | 'team';
+export type Gate = 'intent' | 'requirements' | 'design' | 'tests' | 'build' | 'review' | 'merge' | 'release' | 'team';
 
-/** Which roles may pass each gate (REQ-033). The first role listed is named first in the hint. */
+/** Which roles may pass each gate (REQ-122, ADR-029; was REQ-033). The first role listed is named first in the hint.
+ *  firestore.rules → gateRoles() holds the same table (TC-067). */
 export const GATE_ROLES: Record<Gate, TeamRole[]> = {
   intent: ['PO'],
   requirements: ['PO', 'BA'],
   design: ['UX', 'PO'],
   tests: ['QA'],
   build: ['Dev'],
+  review: ['Dev'],
+  merge: ['Dev'],
   release: ['DM', 'PO'],
   team: ['Admin'],
 };
@@ -85,6 +88,22 @@ export const canPass = (gate: Gate, roles: TeamRole[], superAdmin = false) => su
 
 /** The hint on a disabled gate button, e.g. "Needs the UX or PO role". */
 export const gateHint = (gate: Gate) => `Needs the ${GATE_ROLES[gate].join(' or ')} role`;
+
+/** Whose roles decide a gate (REQ-122, REQ-123): the team's on a gated project; the roles picked on "What's your role?"
+ *  in the demo or with sign-in off; none for a local project while signed in outside the demo (no team, no picker). */
+export type GateSource = 'team' | 'picked' | 'open';
+export const gateSource = (x: { gated: boolean; firebase: boolean; demoSession: boolean }): GateSource =>
+  x.gated ? 'team' : !x.firebase || x.demoSession ? 'picked' : 'open';
+
+/** May these roles pass the gate, and the hint when not (REQ-122 AC1, REQ-123 AC1). Only a team's super admin passes
+ *  every gate; in the demo and with sign-in off only the picked roles count. */
+export function gateCheck(gate: Gate, source: GateSource, roles: TeamRole[], superAdmin = false): { allowed: boolean; hint?: string } {
+  if (source === 'open') return { allowed: true };
+  return canPass(gate, roles, source === 'team' && superAdmin) ? { allowed: true } : { allowed: false, hint: gateHint(gate) };
+}
+
+/** REQ-129: an approval a super admin gave without a role that owns the gate (approvalBy signs it "(super admin)"). */
+export const isOverride = (approvedBy?: string): boolean => !!approvedBy && /\(super admin\)$/.test(approvedBy.trim());
 
 /** approvedBy text for an approval (REQ-036): "<email> (<role>)", naming the person's role that owns the gate.
  *  Returns null when the person may not pass the gate, so no misleading audit entry can be written. */
@@ -279,10 +298,10 @@ export function sharedToOpen<A extends { id: string; repo?: { owner: string; nam
   return access.filter((a) => a.repo && !local.has(key(a.repo)));
 }
 
-/** Which gate approving an agent's run passes (REQ-033): the ideation run approves the intent, a coder (or reviewer)
- *  run starts a build, and so on. */
+/** Which gate approving an agent's run passes (REQ-033, REQ-122 AC5): the ideation run approves the intent, a coder run
+ *  starts a build, a review run passes the code review, and so on. */
 export function gateForAgent(agent: string): Gate {
-  return ({ ideation: 'intent', requirements: 'requirements', designer: 'design', testdesign: 'tests', coder: 'build', reviewer: 'build', release: 'release' } as Record<string, Gate>)[agent] || 'build';
+  return ({ ideation: 'intent', requirements: 'requirements', designer: 'design', testdesign: 'tests', coder: 'build', reviewer: 'review', release: 'release' } as Record<string, Gate>)[agent] || 'build';
 }
 
 export type StartScreen = 'loading' | 'sign-in' | 'no-access' | 'role-picker' | 'app';

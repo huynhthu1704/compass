@@ -46,7 +46,7 @@ service cloud.firestore {
                 && !(email in getAfter(projectPath(removed[0])).data.members));
     }
 
-    // Which roles may pass each gate (REQ-033). Must equal GATE_ROLES in src/team.ts.
+    // Which roles may pass each gate (REQ-122, ADR-029; was REQ-033). Must equal GATE_ROLES in src/team.ts.
     function gateRoles() {
       return {
         'intent': ['PO'],
@@ -54,6 +54,8 @@ service cloud.firestore {
         'design': ['UX', 'PO'],
         'tests': ['QA'],
         'build': ['Dev'],
+        'review': ['Dev'],
+        'merge': ['Dev'],
         'release': ['DM', 'PO'],
         'team': ['Admin']
       };

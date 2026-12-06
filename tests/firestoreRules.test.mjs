@@ -1,4 +1,4 @@
-// F-015 Firestore security rules (REQ-030, REQ-031, REQ-033 … REQ-038, REQ-041 … REQ-046) — TC-067, TC-079, TC-082, TC-084, TC-087.
+// F-015 Firestore security rules (REQ-030, REQ-031, REQ-033 … REQ-038, REQ-041 … REQ-046, REQ-122) — TC-067, TC-079, TC-082, TC-084, TC-087, TC-533.
 // The gate-table check always runs. The emulator cases run with `npm run test:rules` (Firestore emulator);
 // plain `npm test` skips them when no emulator is running.
 import test from 'node:test';
@@ -147,6 +147,21 @@ test('TC-067: Firestore rules in the emulator', { skip: EMU ? false : 'no Firest
     first.set(doc(sa, 'projects/p2/baseline/initial'), { approvals: [{ item: 'REQ-001', gate: 'requirements', approvedBy: 'po@example.com (PO)' }] });
     first.set(doc(sa, 'people/admin@example.com'), { projects: arrayUnion('p2') }, { merge: true });
     await assertSucceeds(first.commit());
+  });
+
+  await t.test('TC-533 (REQ-122): review and merge records only from a Dev or the super admin', async () => {
+    await seed();
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore(), t2 = { ...team, 'dev@example.com': ['Dev'], 'qa@example.com': ['QA'] };
+      await setDoc(doc(db, 'projects/p1'), { ...p1, members: Object.keys(t2), team: t2 });
+    });
+    const dev = as('dev@example.com'), qa = as('qa@example.com'), sa = as(SA);
+    for (const gate of ['review', 'merge']) {
+      await assertSucceeds(addDoc(collection(dev, 'projects/p1/approvals'), record('dev@example.com', gate, 'Dev')));
+      await assertSucceeds(addDoc(collection(sa, 'projects/p1/approvals'), record(SA, gate, 'super admin')));
+      await assertFails(addDoc(collection(qa, 'projects/p1/approvals'), record('qa@example.com', gate, 'QA')));
+      await assertFails(addDoc(collection(qa, 'projects/p1/approvals'), record('qa@example.com', gate, 'Dev'))); // a role they do not hold
+    }
   });
 
   await t.test('config/access is created once, only by the owner with a verified email', async () => {

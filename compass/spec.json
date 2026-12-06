@@ -4010,7 +4010,7 @@
       ],
       "title": "Each gate is owned by the roles in the matrix, with review and merge gates",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given GATE_ROLES and canPass in src/team.ts\nWhen each role (PO, BA, UX, QA, Dev, DM, Ops, Admin) is checked against each gate\nThen intent → PO; requirements → PO or BA; design → UX or PO; tests → QA; build, review and merge → Dev; release → DM or PO; team → Admin\nAnd QA + Dev pass tests, build, review and merge but not intent, design or release\nAnd gateHint gives \"Needs the DM or PO role\" for release and approvalBy names the owning role\nAnd gateForAgent maps the review agent to the code review gate and the coding agent to build"
     },
     {
@@ -4020,7 +4020,7 @@
       ],
       "title": "The Firestore rules accept review and merge records only from Dev or the super admin",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given the Firestore emulator (npm run test:rules) and a project with a Dev, a QA and the super admin\nWhen each writes an approval record for the review and the merge gates\nThen the Dev and the super admin are accepted and the QA is refused\nAnd gateRoles() in firestore.rules has the same entries as GATE_ROLES in src/team.ts"
     },
     {
@@ -4030,7 +4030,7 @@
       ],
       "title": "In the demo and with sign-in off, gates follow the picked roles",
       "type": "Automated",
-      "status": "Not run",
+      "status": "Pass",
       "gherkin": "Given gateState for a demo project, a local project and sign-in off\nWhen the picked roles are [QA], then [PO, BA]\nThen with QA only the tests gate is allowed and the others carry \"Needs the <role> role\"\nAnd with PO and BA the intent and requirements gates are allowed and tests, build and release are not\nAnd no approval record is written and approvedBy keeps today's value"
     },
     {
